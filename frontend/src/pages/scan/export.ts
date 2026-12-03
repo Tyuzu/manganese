@@ -78,7 +78,7 @@ export function createScanExporter({
       context.translate(canvas.width / 2, canvas.height / 2);
       context.rotate(-Math.PI / 6);
 
-      const fontSize = Math.max(24, canvas.width * 0.055);
+      const fontSize = Math.max(24, canvas.width * 0.035);
 
       context.font = `900 ${fontSize}px sans-serif`;
       context.fillStyle = `rgba(255,255,255,${(page.watermarkOpacity ?? 15) / 100})`;
@@ -123,13 +123,14 @@ export function createScanExporter({
 
     if ((appStore.getState().mediaProcessingMode ?? 'browser') === 'server') {
       for (let index = 0; index < renderedPages.length; index++) {
-        const canvas = renderedPages[index];
-
         await processMediaOnServer({
           operation: 'scan-export',
           mediaType: 'scan',
           fileName: `${filename}_page_${index + 1}.png`,
-          dataUrl: canvas.toDataURL('image/png'),
+          file: await new Promise<Blob>((resolve, reject) => renderedPages[index].toBlob(
+            (blob) => blob ? resolve(blob) : reject(new Error('Canvas export failed')),
+            'image/png',
+          )),
           mode: 'server',
           metadata: {
             exportFormat: 'pdf',
@@ -191,14 +192,16 @@ export function createScanExporter({
 
     if ((appStore.getState().mediaProcessingMode ?? 'browser') === 'server') {
       for (let index = 0; index < renderedPages.length; index++) {
+        const blob = await new Promise<Blob>((resolve, reject) => renderedPages[index].toBlob(
+          (result) => result ? resolve(result) : reject(new Error('Canvas export failed')),
+          mimeType,
+          getExportQuality(),
+        ));
         await processMediaOnServer({
           operation: 'scan-export',
           mediaType: 'scan',
           fileName: `${filename}_page_${index + 1}.${extension}`,
-          dataUrl: renderedPages[index].toDataURL(
-            mimeType,
-            getExportQuality()
-          ),
+          file: blob,
           mode: 'server',
           metadata: {
             exportFormat: getExportFormat(),
@@ -213,32 +216,25 @@ export function createScanExporter({
     }
 
     for (let index = 0; index < renderedPages.length; index++) {
-      const canvas = renderedPages[index];
-      
-      const blob = await new Promise<Blob>((resolve, reject) => {
-        canvas.toBlob((b) => {
-          if (b) resolve(b);
-          else reject(new Error('Canvas blob conversion failed'));
-        }, mimeType, getExportQuality());
-      });
-
-      const blobUrl = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-
-      link.download = renderedPages.length > 1
-        ? `${filename}_page_${index + 1}.${extension}`
-        : `${filename}.${extension}`;
-
-      link.href = blobUrl;
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-
-      setTimeout(() => URL.revokeObjectURL(blobUrl), 1000);
-
-      if (index < renderedPages.length - 1) {
-        await new Promise((resolve) => setTimeout(resolve, 400));
-      }
+      const blob = await new Promise<Blob>((resolve, reject) => renderedPages[index].toBlob(
+          (result) => result ? resolve(result) : reject(new Error('Canvas export failed')),
+          mimeType,
+          getExportQuality(),
+        ));
+        await processMediaOnServer({
+          operation: 'scan-export',
+          mediaType: 'scan',
+          fileName: `${filename}_page_${index + 1}.${extension}`,
+          file: blob,
+          mode: 'server',
+          metadata: {
+            exportFormat: getExportFormat(),
+            quality: getExportQuality(),
+            pageNumber: index + 1,
+            pageCount: renderedPages.length,
+            mode: getCurrentMode(),
+          },
+        });
     }
   }
 

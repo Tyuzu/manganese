@@ -4,17 +4,20 @@ import (
 	"compress/gzip"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
+	"os"
 	"strings"
 )
 
 type mediaRequest struct {
-	Operation string                 `json:"operation"`
-	MediaType string                 `json:"mediaType"`
-	FileName  string                 `json:"fileName"`
-	DataURL   string                 `json:"dataUrl"`
-	Mode      string                 `json:"mode"`
-	Metadata  map[string]interface{} `json:"metadata"`
+	Operation   string                 `json:"operation"`
+	MediaType   string                 `json:"mediaType"`
+	FileName    string                 `json:"fileName"`
+	DataURL     string                 `json:"dataUrl"`
+	Mode        string                 `json:"mode"`
+	Metadata    map[string]interface{} `json:"metadata"`
+	PayloadPath string                 `json:"-"`
 }
 
 type mediaResponse struct {
@@ -41,18 +44,59 @@ func writeJSON(w http.ResponseWriter, status int, data interface{}) {
 func HandleMediaOperation(w http.ResponseWriter, r *http.Request, mediaType string, fallbackOperation string) {
 	var req mediaRequest
 	body := r.Body
-	if strings.EqualFold(r.Header.Get("Content-Encoding"), "gzip") {
-		reader, err := gzip.NewReader(r.Body)
-		if err != nil {
-			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Invalid gzip request body"})
+	if strings.HasPrefix(r.Header.Get("Content-Type"), "multipart/form-data") {
+		if err := r.ParseMultipartForm(32 << 20); err != nil {
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Invalid multipart request"})
 			return
 		}
-		defer reader.Close()
-		body = reader
-	}
-	if err := json.NewDecoder(body).Decode(&req); err != nil {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Invalid request body"})
-		return
+		req.Operation = r.FormValue("operation")
+		req.MediaType = r.FormValue("mediaType")
+		req.FileName = r.FormValue("fileName")
+		req.Mode = r.FormValue("mode")
+		if rawMetadata := r.FormValue("metadata"); rawMetadata != "" {
+			_ = json.Unmarshal([]byte(rawMetadata), &req.Metadata)
+		}
+		file, header, err := r.FormFile("file")
+		if err != nil {
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Missing media file"})
+			return
+		}
+		defer file.Close()
+		if req.FileName == "" {
+			req.FileName = header.Filename
+		}
+		req.PayloadPath = ""
+		out, err := os.CreateTemp("", "dolomite-upload-*-")
+		if err != nil {
+			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "Unable to create temporary file"})
+			return
+		}
+		req.PayloadPath = out.Name()
+		if _, err := io.Copy(out, file); err != nil {
+			_ = out.Close()
+			_ = os.Remove(req.PayloadPath)
+			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "Unable to save media upload"})
+			return
+		}
+		if err := out.Close(); err != nil {
+			_ = os.Remove(req.PayloadPath)
+			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "Unable to finalize media upload"})
+			return
+		}
+	} else {
+		if strings.EqualFold(r.Header.Get("Content-Encoding"), "gzip") {
+			reader, err := gzip.NewReader(r.Body)
+			if err != nil {
+				writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Invalid gzip request body"})
+				return
+			}
+			defer reader.Close()
+			body = reader
+		}
+		if err := json.NewDecoder(body).Decode(&req); err != nil {
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Invalid request body"})
+			return
+		}
 	}
 
 	if strings.TrimSpace(req.Operation) == "" {

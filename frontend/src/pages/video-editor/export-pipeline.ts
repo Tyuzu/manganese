@@ -12,7 +12,6 @@ import type {
 } from './types';
 import { drawExportFrame, getExportDimensions, getSupportedRecorderMimeType } from './rendering';
 import { cloneCaptionSegments } from './utils';
-import { fileToDataUrl } from './storage';
 
 export type VideoExportControllerDeps = {
   videoElement: HTMLVideoElement;
@@ -115,16 +114,14 @@ export function createVideoExportController(deps: VideoExportControllerDeps) {
     }
 
     try {
-      const dataUrl = await fileToDataUrl(videoFile);
-
       const result = await exportVideoWithFFmpeg({
         operation: 'video-export',
         mediaType: 'video',
         fileName:
           videoFile.name ||
           `rendered-video-${Date.now()}.${deps.getExportFormat()}`,
+        file: videoFile,
         mode: 'server',
-        dataUrl,
         metadata: {
           resolution: deps.getExportResolution(),
           fps: deps.getExportFps(),
@@ -209,20 +206,14 @@ export function createVideoExportController(deps: VideoExportControllerDeps) {
 
     if ((appStore.getState().mediaProcessingMode ?? 'browser') === 'server') {
       try {
-        const dataUrl = await fileToDataUrl(videoFile);
-
-        deps.setIsRendering(true);
-        deps.renderToolControls();
-        deps.updateRenderProgressUI(5);
-
         const result = await exportVideoWithFFmpeg({
           operation: 'video-export',
           mediaType: 'video',
           fileName:
             videoFile.name ||
             `rendered-video-${Date.now()}.${deps.getExportFormat()}`,
+          file: videoFile,
           mode: 'server',
-          dataUrl,
           metadata: {
             resolution: deps.getExportResolution(),
             fps: deps.getExportFps(),

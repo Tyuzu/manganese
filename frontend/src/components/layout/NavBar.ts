@@ -1,5 +1,3 @@
-
-import "../../../css/nav.css";
 import { a, button, div, nav, span } from "../ui/dom";
 
 interface NavItem {

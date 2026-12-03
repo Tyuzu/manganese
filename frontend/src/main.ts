@@ -1,4 +1,9 @@
-import '../css/style.css';
+import '../css/themes.css';
+import '../css/layout.css';
+import '../css/tablist.css';
+import '../css/header.css';
+import '../css/nav.css';
+import '../css/router.css';
 import { bootstrapDolomite } from './export';
 import { globalToast } from './components/ui/notifications';
 

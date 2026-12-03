@@ -7,7 +7,6 @@ import {
 } from './types';
 import {
   dataUrlToFile,
-  fileToDataUrl,
   openProjectDatabase,
 } from './storage';
 import { buildProjectExportSnapshot } from './project-state';
@@ -63,20 +62,14 @@ export async function saveEditorProject(params: {
     (await openProjectDatabase(PROJECT_DATABASE, PROJECT_STORE));
 
   let nextCachedVideoFile = params.cachedVideoFile;
-  let nextCachedVideoDataUrl = params.cachedVideoDataUrl;
 
   if (params.videoFile) {
-    if (nextCachedVideoFile === params.videoFile && nextCachedVideoDataUrl) {
-      nextCachedVideoDataUrl = params.cachedVideoDataUrl;
-    } else {
-      nextCachedVideoDataUrl = await fileToDataUrl(params.videoFile);
-      nextCachedVideoFile = params.videoFile;
-    }
+    nextCachedVideoFile = params.videoFile;
   }
 
   const payload: StoredProject = {
     id: PROJECT_ID,
-    videoDataUrl: nextCachedVideoDataUrl,
+    videoBlob: params.videoFile ?? null,
     fileName: params.videoFile?.name ?? null,
     fileType: params.videoFile?.type ?? null,
     savedAt: Date.now(),
@@ -100,7 +93,7 @@ export async function saveEditorProject(params: {
   return {
     projectDb: db,
     cachedVideoFile: nextCachedVideoFile,
-    cachedVideoDataUrl: nextCachedVideoDataUrl,
+    cachedVideoDataUrl: params.cachedVideoDataUrl,
   };
 }
 
@@ -170,6 +163,19 @@ export async function loadEditorProject(params: {
       projectDb: db,
       restoredState: null,
       restoredFile: null,
+      restoredVideoDataUrl: null,
+    };
+  }
+
+  if (entry.videoBlob instanceof Blob && entry.fileName) {
+    const restoredFile = new File([entry.videoBlob], entry.fileName, {
+      type: entry.fileType || entry.videoBlob.type || 'video/mp4',
+    });
+
+    return {
+      projectDb: db,
+      restoredState: entry.state,
+      restoredFile,
       restoredVideoDataUrl: null,
     };
   }

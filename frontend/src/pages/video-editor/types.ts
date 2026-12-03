@@ -142,6 +142,7 @@ export interface StoredProject {
   fileType?: string | null;
   savedAt: number;
   state: Partial<VideoEditorState>;
+  videoBlob?: Blob | null;
 }
 
 export const DEFAULT_FILTERS: VideoFilters = {

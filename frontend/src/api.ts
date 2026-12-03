@@ -131,8 +131,22 @@ export interface MediaServerProcessRequest {
   mediaType?: 'image' | 'video' | 'scan' | 'pdf' | 'document' | 'media';
   fileName?: string;
   dataUrl?: string;
+  file?: Blob;
   mode?: 'browser' | 'server';
   metadata?: Record<string, unknown>;
+}
+
+function buildMediaFormData(payload: MediaServerProcessRequest): FormData {
+  const form = new FormData();
+  form.set('operation', payload.operation);
+  form.set('mediaType', payload.mediaType || 'media');
+  form.set('fileName', payload.fileName || 'media.bin');
+  form.set('mode', payload.mode || 'server');
+  form.set('metadata', JSON.stringify(payload.metadata || {}));
+  if (payload.file) {
+    form.set('file', payload.file, payload.fileName || 'media.bin');
+  }
+  return form;
 }
 
 export interface VideoExportStatusResponse {
@@ -177,6 +191,13 @@ export const api = {
 };
 
 export async function exportVideoWithFFmpeg(payload: MediaServerProcessRequest) {
+  const body = payload.file ? buildMediaFormData(payload) : {
+    ...payload,
+    operation: payload.operation || 'video-export',
+    mediaType: 'video',
+    mode: payload.mode ?? 'server',
+    metadata: payload.metadata ?? {},
+  };
   return api.post<{
     ok: boolean;
     mode: string;
@@ -189,16 +210,7 @@ export async function exportVideoWithFFmpeg(payload: MediaServerProcessRequest) 
     jobId?: string;
     progress?: number;
     error?: string;
-  }>(
-    '/video/export',
-    {
-      ...payload,
-      operation: payload.operation || 'video-export',
-      mediaType: 'video',
-      mode: payload.mode ?? 'server',
-      metadata: payload.metadata ?? {},
-    }
-  );
+  }>('/video/export', body);
 }
 
 export async function getVideoExportStatus(jobId: string) {
@@ -244,10 +256,12 @@ export async function processMediaOnServer(payload: MediaServerProcessRequest) {
 
   return api.post<{ ok: boolean; mode: string; operation: string; message: string; fileName?: string; size?: number; output?: string }>(
     endpoint,
-    {
-      ...payload,
-      mode: payload.mode ?? 'server',
-      metadata: payload.metadata ?? {},
-    }
+    payload.file
+      ? buildMediaFormData(payload)
+      : {
+          ...payload,
+          mode: payload.mode ?? 'server',
+          metadata: payload.metadata ?? {},
+        }
   );
 }

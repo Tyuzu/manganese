@@ -45,10 +45,16 @@ async function importRemote<T>(url: string): Promise<T> {
   return await import(/* @vite-ignore */ url);
 }
 
+let pdfJsModulePromise: Promise<any> | null = null;
+
 async function getPdfJsModule() {
-  const pdfjsModule = await importRemote<any>('https://esm.sh/pdfjs-dist@6.5.438');
-  pdfjsModule.GlobalWorkerOptions.workerSrc = `https://cdnjs.cloudflare.com/ajax/libs/pdf.js/${pdfjsModule.version}/pdf.worker.min.mjs`;
-  return pdfjsModule;
+  if (!pdfJsModulePromise) {
+    pdfJsModulePromise = importRemote<any>('https://esm.sh/pdfjs-dist@6.5.438').then((pdfjsModule) => {
+      pdfjsModule.GlobalWorkerOptions.workerSrc = `https://cdnjs.cloudflare.com/ajax/libs/pdf.js/${pdfjsModule.version}/pdf.worker.min.mjs`;
+      return pdfjsModule;
+    });
+  }
+  return pdfJsModulePromise;
 }
 
 export async function createPdfScannerPage(): Promise<HTMLElement> {

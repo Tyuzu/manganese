@@ -1,6 +1,5 @@
 import { appStore, authSelectors, routeStateActions, routeStateSelectors } from '../appState';
 import { a as createAnchor, createErrorCard, div, h2 } from '../components/ui/dom';
-import "../../css/router.css";
 
 export type RouteHandler = (params: Record<string, string>) => void | Promise<void>;
 

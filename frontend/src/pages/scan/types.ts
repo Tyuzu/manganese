@@ -22,6 +22,8 @@ export interface ScannedPage {
   watermarkText?: string;
   watermarkOpacity?: number;
   extractedText?: string;
+  dataBlob?: Blob;
+  signatureBlob?: Blob;
 }
 
 export interface SavedSession {

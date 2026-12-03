@@ -91,13 +91,11 @@ export function createPdfExporter({
 
     if (processingMode === 'server') {
       try {
-        const dataUrl = await fileToDataUrl(uploadedFile);
-
         const result = await processMediaOnServer({
           operation: 'pdf-export',
           mediaType: 'pdf',
           fileName: `${baseName}-edited.${format}`,
-          dataUrl,
+          file: uploadedFile,
           mode: 'server',
           metadata: {
             format,

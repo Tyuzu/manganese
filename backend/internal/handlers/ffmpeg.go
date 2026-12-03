@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"context"
 	"fmt"
+	"io"
 	"log/slog"
 	"os"
 	"os/exec"
@@ -20,10 +21,8 @@ func processVideoExportWithProgressFFmpeg(job *exportJob, req mediaRequest) (med
 	if _, err := exec.LookPath("ffmpeg"); err != nil {
 		return mediaResponse{}, fmt.Errorf("ffmpeg is not installed: %w", err)
 	}
-	videoBytes, err := decodeDataURL(req.DataURL)
-	if err != nil {
-		return mediaResponse{}, fmt.Errorf("decode source video: %w", err)
-	}
+	var videoBytes []byte
+	var err error
 	tmpDir, err := os.MkdirTemp("", "dolomite-video-export-*")
 	if err != nil {
 		return mediaResponse{}, fmt.Errorf("create temp dir: %w", err)
@@ -35,8 +34,32 @@ func processVideoExportWithProgressFFmpeg(job *exportJob, req mediaRequest) (med
 		sourceName += ".mp4"
 	}
 	sourcePath := filepath.Join(tmpDir, filepath.Base(sourceName))
-	if err := os.WriteFile(sourcePath, videoBytes, 0o644); err != nil {
-		return mediaResponse{}, fmt.Errorf("write source video: %w", err)
+
+	if req.PayloadPath != "" {
+		input, openErr := os.Open(req.PayloadPath)
+		if openErr != nil {
+			return mediaResponse{}, fmt.Errorf("open uploaded source video: %w", openErr)
+		}
+		output, createErr := os.Create(sourcePath)
+		if createErr != nil {
+			_ = input.Close()
+			return mediaResponse{}, fmt.Errorf("create source video temp file: %w", createErr)
+		}
+		_, copyErr := io.Copy(output, input)
+		_ = output.Close()
+		_ = input.Close()
+		_ = os.Remove(req.PayloadPath)
+		if copyErr != nil {
+			return mediaResponse{}, fmt.Errorf("stream source video: %w", copyErr)
+		}
+	} else {
+		videoBytes, err = decodeDataURL(req.DataURL)
+		if err != nil {
+			return mediaResponse{}, fmt.Errorf("decode source video: %w", err)
+		}
+		if err := os.WriteFile(sourcePath, videoBytes, 0o644); err != nil {
+			return mediaResponse{}, fmt.Errorf("write source video: %w", err)
+		}
 	}
 
 	audioInputs := make([]string, 0)
