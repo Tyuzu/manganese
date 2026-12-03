@@ -1,9 +1,13 @@
 package httpx
 
 import (
+	"crypto/rand"
 	"crypto/subtle"
+	"encoding/hex"
 	"encoding/json"
+	"log/slog"
 	"net/http"
+	"os"
 	"strconv"
 	"strings"
 	"sync"
@@ -30,6 +34,7 @@ const (
 var (
 	visitors = make(map[string]*visitor)
 	mu       sync.Mutex
+	logger   = slog.New(slog.NewJSONHandler(os.Stdout, nil))
 )
 
 func clientIP(r *http.Request) string {
@@ -40,6 +45,24 @@ func clientIP(r *http.Request) string {
 		return host
 	}
 	return r.RemoteAddr
+}
+
+func newRequestID() string {
+	var bytes [16]byte
+	if _, err := rand.Read(bytes[:]); err == nil {
+		return hex.EncodeToString(bytes[:])
+	}
+	return strconv.FormatInt(time.Now().UnixNano(), 16)
+}
+
+type statusRecorder struct {
+	http.ResponseWriter
+	status int
+}
+
+func (r *statusRecorder) WriteHeader(status int) {
+	r.status = status
+	r.ResponseWriter.WriteHeader(status)
 }
 
 // RateLimit applies a token bucket and periodically removes inactive visitors.
@@ -214,3 +237,40 @@ func Auth(cfg config.Config) func(httprouter.Handle) httprouter.Handle {
 		}
 	}
 }
+
+// Observability adds a request ID, latency metrics, and structured access logs.
+func Observability(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requestID := strings.TrimSpace(r.Header.Get("X-Request-ID"))
+		if requestID == "" {
+			requestID = newRequestID()
+		}
+		w.Header().Set("X-Request-ID", requestID)
+		r.Header.Set("X-Request-ID", requestID)
+		recorder := &statusRecorder{ResponseWriter: w, status: http.StatusOK}
+		started := time.Now()
+		next.ServeHTTP(recorder, r)
+		logger.Info("http_request",
+			"request_id", requestID,
+			"method", r.Method,
+			"path", r.URL.Path,
+			"status", recorder.status,
+			"latency_ms", time.Since(started).Milliseconds(),
+			"remote_addr", clientIP(r),
+		)
+	})
+}
+
+func writeError(w http.ResponseWriter, status int, code, message, requestID string) {
+	writeJSON(w, status, map[string]string{
+		"error":     message,
+		"code":      code,
+		"requestId": requestID,
+	})
+}
+
+func requestID(r *http.Request) string {
+	return r.Header.Get("X-Request-ID")
+}
+
+// Observability contains middleware helpers for request tracing and structured logging.

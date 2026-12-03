@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"os/exec"
 	"strings"
 
 	"github.com/julienschmidt/httprouter"
@@ -31,10 +32,38 @@ type mediaProcessResponse struct {
 }
 
 func Health(w http.ResponseWriter, r *http.Request, _ httprouter.Params) {
+	writeJSON(w, http.StatusOK, map[string]interface{}{
+		"status":    "ok",
+		"service":   "dolomite-media-server",
+		"checks":    map[string]string{"http": "ready"},
+		"requestId": requestID(r),
+	})
+}
+
+func Liveness(w http.ResponseWriter, r *http.Request, _ httprouter.Params) {
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(map[string]string{
-		"status":  "ok",
-		"service": "dolomite-media-server",
+		"status": "alive",
+	})
+}
+
+func Readiness(w http.ResponseWriter, r *http.Request, _ httprouter.Params) {
+	w.Header().Set("Content-Type", "application/json")
+
+	// Check FFmpeg availability
+	_, ffmpegErr := exec.LookPath("ffmpeg")
+	ffmpegReady := ffmpegErr == nil
+	status := http.StatusOK
+	checks := map[string]interface{}{"http": "ready", "ffmpeg": "ready"}
+	if !ffmpegReady {
+		status = http.StatusServiceUnavailable
+		checks["ffmpeg"] = "unavailable"
+	}
+	writeJSON(w, status, map[string]interface{}{
+		"status":    map[bool]string{true: "ready", false: "degraded"}[ffmpegReady],
+		"service":   "dolomite-media-server",
+		"checks":    checks,
+		"requestId": requestID(r),
 	})
 }
 

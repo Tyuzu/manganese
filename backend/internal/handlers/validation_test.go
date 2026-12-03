@@ -66,14 +66,14 @@ func TestExportJobStatusFlow(t *testing.T) {
 		job.update(step.status, step.message, "", "", step.progress)
 		got, ok := getExportJobStatus(job.ID)
 		if !ok || got.Status != step.status || got.Progress != step.progress {
-			t.Fatalf("unexpected job snapshot: %+v", got)
+			t.Fatalf("unexpected job snapshot: status=%q progress=%v ok=%v", got.Status, got.Progress, ok)
 		}
 	}
 
 	job.update("failed", "ffmpeg failed", "", "ffmpeg failed", 0)
 	got, ok := getExportJobStatus(job.ID)
 	if !ok || got.Status != "failed" || got.Error == "" {
-		t.Fatalf("unexpected failed snapshot: %+v", got)
+		t.Fatalf("unexpected failed snapshot: status=%q error=%q ok=%v", got.Status, got.Error, ok)
 	}
 }
 

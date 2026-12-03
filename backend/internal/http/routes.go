@@ -14,6 +14,8 @@ func NewRouter(cfg config.Config) stdhttp.Handler {
 	router := httprouter.New()
 
 	router.GET("/api/v1/health", Health)
+	router.GET("/api/v1/ready", Readiness)
+	router.GET("/api/v1/readiness", Readiness)
 	router.POST("/api/v1/login", Login(cfg))
 	router.POST("/api/v1/logout", Logout(cfg))
 
@@ -44,7 +46,7 @@ func NewRouter(cfg config.Config) stdhttp.Handler {
 
 	limited := LimitRequestBody(cfg.MaxRequestBytes, router)
 	corsLimited := CORS(cfg.AllowedOrigins, cfg.Environment, limited)
-	return RateLimit(corsLimited)
+	return Observability(RateLimit(corsLimited))
 }
 
 // LimitRequestBody rejects oversized request bodies before JSON decoding.
