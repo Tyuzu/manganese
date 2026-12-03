@@ -136,7 +136,9 @@ func normalizeExportExtension(name string, metadata map[string]interface{}, defa
 
 func serveExportFile(w http.ResponseWriter, r *http.Request, filePath string) {
 	cleanPath := filepath.Clean(filePath)
-	if strings.TrimSpace(filePath) == "" || !strings.HasPrefix(cleanPath, filepath.Clean(os.TempDir())) {
+	exportDir := filepath.Clean(ensureExportDirectory())
+	relative, err := filepath.Rel(exportDir, cleanPath)
+	if strings.TrimSpace(filePath) == "" || err != nil || relative == ".." || strings.HasPrefix(relative, ".."+string(os.PathSeparator)) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid or missing export file path"})
 		return
 	}

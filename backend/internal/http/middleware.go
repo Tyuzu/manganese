@@ -147,7 +147,9 @@ func createToken(cfg config.Config, username string) (string, error) {
 	now := time.Now()
 	claims := authClaims{Username: username, Roles: []string{"admin", "user"}, RegisteredClaims: jwt.RegisteredClaims{
 		Subject:   username,
+		Issuer:    "dolomite",
 		IssuedAt:  jwt.NewNumericDate(now),
+		NotBefore: jwt.NewNumericDate(now),
 		ExpiresAt: jwt.NewNumericDate(now.Add(cfg.TokenTTL)),
 	}}
 	return jwt.NewWithClaims(jwt.SigningMethodHS256, claims).SignedString([]byte(cfg.JWTSecret))
@@ -233,7 +235,7 @@ func Auth(cfg config.Config) func(httprouter.Handle) httprouter.Handle {
 				}
 				return []byte(cfg.JWTSecret), nil
 			}, jwt.WithValidMethods([]string{jwt.SigningMethodHS256.Alg()}))
-			if err != nil || !token.Valid {
+			if err != nil || !token.Valid || claims.Issuer != "dolomite" || claims.Subject != cfg.AdminUsername || claims.Username != cfg.AdminUsername {
 				writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "Unauthorized: Invalid or expired token"})
 				return
 			}
@@ -281,6 +283,21 @@ func writeError(w http.ResponseWriter, status int, code, message, requestID stri
 
 func requestID(r *http.Request) string {
 	return r.Header.Get("X-Request-ID")
+}
+
+// SecurityHeaders adds baseline browser hardening headers.
+func SecurityHeaders(environment string, next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		w.Header().Set("X-Frame-Options", "DENY")
+		w.Header().Set("Referrer-Policy", "strict-origin-when-cross-origin")
+		w.Header().Set("Permissions-Policy", "camera=(self), microphone=(self), geolocation=(), payment=()")
+		w.Header().Set("Content-Security-Policy", "default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; img-src 'self' data: blob: https:; media-src 'self' blob: https:; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' https:; worker-src 'self' blob:")
+		if strings.EqualFold(environment, "production") {
+			w.Header().Set("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
+		}
+		next.ServeHTTP(w, r)
+	})
 }
 
 // Observability contains middleware helpers for request tracing and structured logging.

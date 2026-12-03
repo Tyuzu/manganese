@@ -110,7 +110,7 @@ func TestStatusAndDownloadPaths(t *testing.T) {
 	})
 
 	t.Run("download file", func(t *testing.T) {
-		path := filepath.Join(os.TempDir(), "dolomite-test-download.mp4")
+		path := filepath.Join(ensureExportDirectory(), "dolomite-test-download.mp4")
 		if err := os.WriteFile(path, []byte("test-video"), 0o644); err != nil {
 			t.Fatal(err)
 		}

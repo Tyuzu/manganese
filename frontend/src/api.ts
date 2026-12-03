@@ -52,7 +52,7 @@ async function readJsonResponse<T>(response: Response): Promise<T | undefined> {
   return JSON.parse(text) as T;
 }
 
-export async function apiFetch<T = any>(endpoint: string, options: ApiOptions = {}): Promise<T> {
+export async function apiFetch<T = unknown>(endpoint: string, options: ApiOptions = {}): Promise<T> {
   const { requiresAuth = false, method = 'GET', headers: customHeaders, body, ...customOptions } = options;
   const headers = getAuthHeaders(customHeaders);
 
@@ -160,6 +160,20 @@ export interface VideoExportStatusResponse {
   error?: string;
 }
 
+export interface MediaOperationResponse {
+  ok: boolean;
+  mode: string;
+  operation: string;
+  message: string;
+  fileName?: string;
+  size?: number;
+  output?: string;
+  status?: string;
+  jobId?: string;
+  progress?: number;
+  error?: string;
+}
+
 export function buildMediaOperationRequest(
   operation: string,
   mediaType: MediaServerProcessRequest['mediaType'],
@@ -178,15 +192,15 @@ export function buildMediaOperationRequest(
 }
 
 export const api = {
-  get: <T = any>(endpoint: string, options: Omit<ApiOptions, 'method' | 'body'> = {}) =>
+  get: <T = unknown>(endpoint: string, options: Omit<ApiOptions, 'method' | 'body'> = {}) =>
     apiFetch<T>(endpoint, { ...options, method: 'GET' }),
-  post: <T = any>(endpoint: string, body?: unknown, options: Omit<ApiOptions, 'method' | 'body'> = {}) =>
+  post: <T = unknown>(endpoint: string, body?: unknown, options: Omit<ApiOptions, 'method' | 'body'> = {}) =>
     apiFetch<T>(endpoint, { ...options, method: 'POST', body: body as BodyInit | undefined }),
-  put: <T = any>(endpoint: string, body?: unknown, options: Omit<ApiOptions, 'method' | 'body'> = {}) =>
+  put: <T = unknown>(endpoint: string, body?: unknown, options: Omit<ApiOptions, 'method' | 'body'> = {}) =>
     apiFetch<T>(endpoint, { ...options, method: 'PUT', body: body as BodyInit | undefined }),
-  patch: <T = any>(endpoint: string, body?: unknown, options: Omit<ApiOptions, 'method' | 'body'> = {}) =>
+  patch: <T = unknown>(endpoint: string, body?: unknown, options: Omit<ApiOptions, 'method' | 'body'> = {}) =>
     apiFetch<T>(endpoint, { ...options, method: 'PATCH', body: body as BodyInit | undefined }),
-  delete: <T = any>(endpoint: string, options: Omit<ApiOptions, 'method' | 'body'> = {}) =>
+  delete: <T = unknown>(endpoint: string, options: Omit<ApiOptions, 'method' | 'body'> = {}) =>
     apiFetch<T>(endpoint, { ...options, method: 'DELETE' }),
 };
 

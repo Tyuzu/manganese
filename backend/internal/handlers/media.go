@@ -66,12 +66,47 @@ func HandleMediaOperation(w http.ResponseWriter, r *http.Request, mediaType stri
 			req.FileName = header.Filename
 		}
 		req.PayloadPath = ""
+		maxUpload := int64(40 << 20)
+		allowedPrefix := "image/"
+		switch mediaType {
+		case "video":
+			maxUpload = 250 << 20
+			allowedPrefix = "video/"
+		case "pdf", "document":
+			maxUpload = 100 << 20
+			allowedPrefix = "application/pdf"
+		case "scan":
+			maxUpload = 50 << 20
+			allowedPrefix = "image/"
+		}
+		probe := make([]byte, 512)
+		n, probeErr := io.ReadFull(file, probe)
+		if probeErr != nil && probeErr != io.EOF && probeErr != io.ErrUnexpectedEOF {
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Unable to inspect uploaded file"})
+			return
+		}
+		detected := http.DetectContentType(probe[:n])
+		if !strings.HasPrefix(detected, allowedPrefix) {
+			writeJSON(w, http.StatusUnsupportedMediaType, map[string]string{"error": "Unsupported uploaded file type"})
+			return
+		}
+		if header.Size > maxUpload {
+			writeJSON(w, http.StatusRequestEntityTooLarge, map[string]string{"error": "Uploaded file exceeds endpoint limit"})
+			return
+		}
+		req.PayloadPath = ""
 		out, err := os.CreateTemp("", "dolomite-upload-*-")
 		if err != nil {
 			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "Unable to create temporary file"})
 			return
 		}
 		req.PayloadPath = out.Name()
+		if _, err := out.Write(probe[:n]); err != nil {
+			_ = out.Close()
+			_ = os.Remove(req.PayloadPath)
+			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "Unable to save media upload"})
+			return
+		}
 		if _, err := io.Copy(out, file); err != nil {
 			_ = out.Close()
 			_ = os.Remove(req.PayloadPath)

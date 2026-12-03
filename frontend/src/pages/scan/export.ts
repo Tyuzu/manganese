@@ -2,6 +2,7 @@ import { appStore } from '../../appState';
 import { processMediaOnServer } from '../../api';
 import type { ExportFormat, ScannedPage } from './types';
 import { getPageCropBounds, loadImage } from './utils';
+import { validateOutputFilename } from '../../services/filenames';
 
 export interface ScanExportDependencies {
   getPages: () => ScannedPage[];
@@ -250,8 +251,7 @@ export function createScanExporter({
     renderToolControls();
 
     try {
-      const safeName = (getFilename().trim() || 'Scan')
-        .replace(/[<>:"/\\|?*]/g, '_');
+      const safeName = validateOutputFilename(getFilename(), 'Scan');
 
       setStatus('Rendering document...');
 

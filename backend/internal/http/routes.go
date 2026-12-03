@@ -2,6 +2,7 @@ package httpx
 
 import (
 	stdhttp "net/http"
+	"strings"
 
 	"nae/internal/config"
 	"nae/internal/handlers"
@@ -49,17 +50,29 @@ func NewRouter(cfg config.Config) stdhttp.Handler {
 
 	limited := LimitRequestBody(cfg.MaxRequestBytes, router)
 	corsLimited := CORS(cfg.AllowedOrigins, cfg.Environment, limited)
-	return Observability(RateLimit(corsLimited))
+	secured := SecurityHeaders(cfg.Environment, corsLimited)
+	return Observability(RateLimit(secured))
 }
 
 // LimitRequestBody rejects oversized request bodies before JSON decoding.
 func LimitRequestBody(limit int64, next stdhttp.Handler) stdhttp.Handler {
 	return stdhttp.HandlerFunc(func(w stdhttp.ResponseWriter, r *stdhttp.Request) {
-		if r.ContentLength > limit {
+		endpointLimit := limit
+		switch {
+		case strings.Contains(r.URL.Path, "/video/"):
+			endpointLimit = 250 << 20
+		case strings.Contains(r.URL.Path, "/pdf/"):
+			endpointLimit = 100 << 20
+		case strings.Contains(r.URL.Path, "/scan/"):
+			endpointLimit = 50 << 20
+		case strings.Contains(r.URL.Path, "/image/"):
+			endpointLimit = 40 << 20
+		}
+		if r.ContentLength > endpointLimit {
 			writeJSON(w, stdhttp.StatusRequestEntityTooLarge, map[string]string{"error": "request body too large"})
 			return
 		}
-		r.Body = stdhttp.MaxBytesReader(w, r.Body, limit)
+		r.Body = stdhttp.MaxBytesReader(w, r.Body, endpointLimit)
 		next.ServeHTTP(w, r)
 	})
 }

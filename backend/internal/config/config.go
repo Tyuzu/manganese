@@ -41,9 +41,13 @@ func Default() (Config, error) {
 		return Config{}, fmt.Errorf("AUTH_TOKEN_TTL_MINUTES must be a positive integer")
 	}
 
+	environment := env("ENVIRONMENT", "development")
 	secure, err := strconv.ParseBool(env("AUTH_COOKIE_SECURE", "false"))
 	if err != nil {
 		return Config{}, fmt.Errorf("AUTH_COOKIE_SECURE must be true or false")
+	}
+	if strings.EqualFold(environment, "production") {
+		secure = true
 	}
 
 	secret := strings.TrimSpace(os.Getenv("JWT_SECRET"))
@@ -90,7 +94,7 @@ func Default() (Config, error) {
 		CookieSecure:      secure,
 		CookieDomain:      strings.TrimSpace(os.Getenv("AUTH_COOKIE_DOMAIN")),
 		AllowedOrigins:    allowedOrigins,
-		Environment:       env("ENVIRONMENT", "development"),
+		Environment:       environment,
 		MaxRequestBytes:   maxRequestBytes,
 		FFmpegTimeout:     time.Duration(ffmpegTimeoutMinutes) * time.Minute,
 		ExportJobTTL:      time.Duration(exportJobTTLHours) * time.Hour,
