@@ -1100,6 +1100,32 @@ export async function renderFallback(
   return { bitmap, width, height };
 }
 
+export async function decodeImageWithOrientation(blob: Blob): Promise<ImageBitmap> {
+  try {
+    return await createImageBitmap(blob, { imageOrientation: "from-image" });
+  } catch {
+    const objectUrl = URL.createObjectURL(blob);
+
+    try {
+      const image = new Image();
+      image.src = objectUrl;
+      await image.decode();
+
+      const canvas = document.createElement("canvas");
+      canvas.width = image.naturalWidth;
+      canvas.height = image.naturalHeight;
+
+      const ctx = canvas.getContext("2d", { alpha: true });
+      if (!ctx) throw new Error("Could not create image decode fallback canvas.");
+
+      ctx.drawImage(image, 0, 0);
+      return await createImageBitmap(canvas);
+    } finally {
+      URL.revokeObjectURL(objectUrl);
+    }
+  }
+}
+
 export function createDefaultProjectState(doc: Pick<ProjectState, 'id' | 'name' | 'width' | 'height'>, state?: Partial<ProjectState>): ProjectState {
   return {
     id: state?.id ?? doc.id,

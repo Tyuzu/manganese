@@ -1,4 +1,3 @@
-
 /* ============================================
    APPLICATION HEADER
    Fluent Design System
@@ -62,6 +61,7 @@
 
     font-size: var(--font-size-xl);
     font-weight: var(--font-weight-bold);
+    user-select: none;
 }
 
 .brand-copy {
@@ -103,30 +103,33 @@
     justify-content: flex-end;
     flex-wrap: wrap;
     gap: var(--space-sm);
+
+    min-width: 0;
 }
 
 /* Workspace badge */
 
-.workspace-badge,
-.active-status-badge {
+.workspace-badge {
     display: inline-flex;
     align-items: center;
     gap: var(--space-sm);
 
+    max-width: 220px;
     min-height: 30px;
     padding: 0 var(--space-sm);
 
+    color: var(--color-muted);
+    background: var(--color-bg-secondary);
+    border: 1px solid var(--color-border-light);
     border-radius: var(--radius-sm);
 
     font-size: var(--font-size-xs);
     font-weight: var(--font-weight-medium);
     white-space: nowrap;
-}
+    overflow: hidden;
+    text-overflow: ellipsis;
 
-.workspace-badge {
-    color: var(--color-muted);
-    background: var(--color-bg-secondary);
-    border: 1px solid var(--color-border-light);
+    box-sizing: border-box;
 }
 
 .workspace-dot {
@@ -138,19 +141,14 @@
     border-radius: var(--radius-circle);
 }
 
-.active-status-badge {
-    color: var(--color-success);
-    background: rgba(16, 124, 65, 0.07);
-    border: 1px solid rgba(16, 124, 65, 0.12);
+/* Optional active/authenticated modifier if you toggle a class on .workspace-badge */
+.workspace-badge--authenticated {
+    color: var(--color-fg);
+    border-color: var(--color-border);
 }
 
-.active-status-dot {
-    width: 7px;
-    height: 7px;
-    flex-shrink: 0;
-
-    background: var(--color-success);
-    border-radius: var(--radius-circle);
+.workspace-badge--authenticated .workspace-dot {
+    background: var(--color-success, #107c41);
 }
 
 /* ============================================
@@ -163,11 +161,29 @@
     align-items: center;
 }
 
-.header-theme-select {
-    min-height: 34px;
-    max-width: 150px;
+.header-theme-select-wrap::after {
+    content: "";
+    position: absolute;
+    right: 11px;
+    top: 50%;
+    transform: translateY(-50%);
+    pointer-events: none;
 
-    padding: 0 30px 0 var(--space-sm);
+    width: 0;
+    height: 0;
+    border-left: 4px solid transparent;
+    border-right: 4px solid transparent;
+    border-top: 5px solid var(--color-muted);
+}
+
+.header-theme-select {
+    appearance: none;
+    -webkit-appearance: none;
+
+    min-height: 34px;
+    max-width: 175px;
+
+    padding: 0 28px 0 var(--space-sm);
 
     color: var(--color-fg);
     background-color: var(--color-input-bg);
@@ -181,10 +197,12 @@
 
     cursor: pointer;
     outline: none;
+    box-sizing: border-box;
 
     transition:
         border-color var(--transition-medium),
-        box-shadow var(--transition-medium);
+        box-shadow var(--transition-medium),
+        background-color var(--transition-medium);
 }
 
 .header-theme-select:hover {
@@ -193,8 +211,20 @@
 
 .header-theme-select:focus-visible {
     border-color: var(--color-primary);
-    outline: 2px solid rgba(0, 120, 212, 0.2);
-    outline-offset: 1px;
+    box-shadow: 0 0 0 2px rgba(0, 120, 212, 0.2);
+}
+
+.header-theme-select optgroup {
+    color: var(--color-muted);
+    background-color: var(--color-surface);
+    font-size: 11px;
+    font-weight: var(--font-weight-bold);
+}
+
+.header-theme-select option {
+    color: var(--color-fg);
+    background-color: var(--color-surface);
+    font-weight: var(--font-weight-regular);
 }
 
 /* ============================================
@@ -221,19 +251,31 @@
 
     white-space: nowrap;
     cursor: pointer;
+    box-sizing: border-box;
 
     transition:
         background-color var(--transition-medium),
-        border-color var(--transition-medium);
+        border-color var(--transition-medium),
+        opacity var(--transition-medium);
 }
 
-.header-action-btn:hover {
+.header-action-btn:hover:not(:disabled) {
     background: var(--color-btn-hover-bg);
+}
+
+.header-action-btn:active:not(:disabled) {
+    transform: translateY(0.5px);
 }
 
 .header-action-btn:focus-visible {
     outline: 2px solid var(--color-primary);
     outline-offset: 2px;
+}
+
+.header-action-btn:disabled,
+.header-action-btn[aria-disabled="true"] {
+    opacity: 0.6;
+    cursor: not-allowed;
 }
 
 /* ============================================
@@ -265,8 +307,6 @@
 
     .workspace-badge {
         max-width: 100%;
-        overflow: hidden;
-        text-overflow: ellipsis;
     }
 
     .brand-copy h1 {
@@ -283,15 +323,15 @@
         gap: var(--space-xs);
     }
 
-    .workspace-badge,
-    .active-status-badge {
+    .workspace-badge {
+        max-width: 140px;
         min-height: 28px;
-        padding: 0 6px;
-        font-size: 10px;
+        padding: 0 var(--space-xs);
+        font-size: 11px;
     }
 
     .header-theme-select {
-        max-width: 115px;
+        max-width: 125px;
     }
 
     .header-action-btn {

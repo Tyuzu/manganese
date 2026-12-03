@@ -1,4 +1,5 @@
 import type { BlendMode, ClipTransition, VideoEditorState } from './types';
+import { createMediaProcessingModeSelector } from '../shared';
 
 export type ExportRendererDeps = {
   toolContainer: HTMLElement;
@@ -95,6 +96,10 @@ export function createExportPanel(deps: ExportRendererDeps) {
 
   const exportSettings = document.createElement('div');
   exportSettings.className = 'export-settings-box';
+  exportSettings.append(createMediaProcessingModeSelector({
+    label: 'Edit location',
+    className: 'editor-processing-selector',
+  }));
 
   function createSettingRow(labelText: string, controlElement: HTMLElement) {
     const row = document.createElement('div');

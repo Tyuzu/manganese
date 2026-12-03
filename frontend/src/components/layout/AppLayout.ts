@@ -13,8 +13,7 @@ export function renderLayout(): HTMLElement {
 
   const footerEl = footer(
     { className: 'app-footer' },
-    p({}, 'PixelForge © 2026 Microsoft Fluent Integration'),
-    p({}, 'Unified Media Workspace & Pipeline')
+    p({}, 'PixelForge © 2026')
   );
 
   contentPane.append(headerEl, mainEl, footerEl);
@@ -24,7 +23,7 @@ export function renderLayout(): HTMLElement {
     const nextHeaderActions = createHeaderActions();
     const currentHeader = headerEl.querySelector('.header-meta');
     if (currentHeader) {
-      currentHeader.replaceWith(nextHeaderActions);
+      currentHeader.replaceWith(nextHeaderActions.element);
     }
 
     const navShell = headerEl.querySelector('.nav-shell');

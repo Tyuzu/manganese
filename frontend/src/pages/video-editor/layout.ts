@@ -2,7 +2,6 @@ import {
   bindEditorFullscreenButton,
   createEditorFooter,
   createEditorShell,
-  createMediaProcessingModeSelector,
 } from '../shared';
 
 export type VideoEditorLayoutDeps = {
@@ -91,13 +90,7 @@ export function createVideoEditorLayout(deps: VideoEditorLayoutDeps) {
 
   const editorTopBar = document.createElement('div');
   editorTopBar.className = 'editor-top-bar';
-  editorTopBar.append(
-    sidePanelNav,
-    createMediaProcessingModeSelector({
-      label: 'Edit location',
-      className: 'editor-processing-selector',
-    }),
-  );
+  editorTopBar.append(sidePanelNav);
 
   const sidePanel = document.createElement('div');
   sidePanel.className = 'editor-side-panel';

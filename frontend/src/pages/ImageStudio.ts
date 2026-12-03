@@ -39,6 +39,7 @@ import {
   clamp,
   createId,
   dataUrlToBlob,
+  decodeImageWithOrientation,
   downloadBlob,
   getGeometry,
   mimeExtension,
@@ -775,7 +776,7 @@ export function createImageEditorPage(): HTMLDivElement {
     state?: Partial<ProjectState>,
     maskBlob?: Blob | null
   ): Promise<EditorDocument> {
-    const bitmap = await createImageBitmap(blob);
+    const bitmap = await decodeImageWithOrientation(blob);
 
     const doc: EditorDocument = {
       id: state?.id || createId(),

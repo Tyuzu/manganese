@@ -4,166 +4,179 @@ import {
   h1,
   header,
   span,
+  // Assuming your dom helper supports select/option; fallback helper shown below if not
 } from "../ui/dom";
 
 import { appStore, authActions } from "../../appState";
 import { router } from "../../main";
-
 import {
   APP_THEMES,
   EDITOR_THEMES,
   type AppTheme,
   type EditorThemeName,
 } from "../../config/config";
-
 import { createNavElement } from "./NavBar";
 import { apiFetch } from "../../api";
+
+const isAppTheme = (val: string): val is AppTheme =>
+  (APP_THEMES as readonly string[]).includes(val);
+
+const isEditorTheme = (val: string): val is EditorThemeName =>
+  (EDITOR_THEMES as readonly string[]).includes(val);
 
 function formatThemeName(theme: string): string {
   return theme
     .split("-")
-    .map(
-      (word) =>
-        word.charAt(0).toUpperCase() + word.slice(1)
-    )
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
     .join(" ");
 }
 
-function createThemeSelector(): HTMLElement {
-  const state = appStore.getState();
+function createOptionGroup(label: string, themes: readonly string[]): HTMLOptGroupElement {
+  const group = document.createElement("optgroup");
+  group.label = label;
 
-  const selectedTheme =
-    state.theme || state.editorTheme || "dark";
+  themes.forEach((theme) => {
+    const option = document.createElement("option");
+    option.value = theme;
+    option.textContent = formatThemeName(theme);
+    group.appendChild(option);
+  });
 
+  return group;
+}
+
+function createThemeSelector(): {
+  element: HTMLElement;
+  sync: (theme?: string, editorTheme?: string) => void;
+} {
   const themeSelect = document.createElement("select");
-
   themeSelect.className = "header-theme-select";
   themeSelect.setAttribute("aria-label", "Select application theme");
 
-  const availableThemes = [
-    ...new Set([
-      ...APP_THEMES,
-      ...EDITOR_THEMES,
-    ]),
-  ];
-
-  availableThemes.forEach((theme) => {
-    const option = document.createElement("option");
-
-    option.value = theme;
-    option.textContent = formatThemeName(theme);
-
-    themeSelect.appendChild(option);
-  });
-
-  themeSelect.value = availableThemes.includes(
-    selectedTheme as never
-  )
-    ? selectedTheme
-    : APP_THEMES[0];
+  // Group themes clearly if APP_THEMES and EDITOR_THEMES are distinct,
+  // or deduplicate if they share identical keys.
+  const uniqueThemes = [...new Set([...APP_THEMES, ...EDITOR_THEMES])];
+  
+  if (APP_THEMES.length > 0 && EDITOR_THEMES.length > 0) {
+    themeSelect.append(
+      createOptionGroup("Interface", APP_THEMES),
+      createOptionGroup("Editor", EDITOR_THEMES)
+    );
+  } else {
+    uniqueThemes.forEach((theme) => {
+      const option = document.createElement("option");
+      option.value = theme;
+      option.textContent = formatThemeName(theme);
+      themeSelect.appendChild(option);
+    });
+  }
 
   themeSelect.addEventListener("change", () => {
-    const value = themeSelect.value;
-
-    if (
-      (APP_THEMES as readonly string[]).includes(value)
-    ) {
-      authActions.setTheme(value as AppTheme);
-    }
-
-    if (
-      (EDITOR_THEMES as readonly string[]).includes(value)
-    ) {
-      authActions.setEditorTheme(value as EditorThemeName);
-    }
+    const { value } = themeSelect;
+    if (isAppTheme(value)) authActions.setTheme(value);
+    if (isEditorTheme(value)) authActions.setEditorTheme(value);
   });
 
-  const wrapper = div(
-    { className: "header-theme-select-wrap" },
-    themeSelect
-  );
+  const sync = (theme?: string, editorTheme?: string) => {
+    const active = theme || editorTheme || APP_THEMES[0];
+    if (uniqueThemes.includes(active as never)) {
+      themeSelect.value = active;
+    }
+  };
 
-  return wrapper;
+  return {
+    element: div({ className: "header-theme-select-wrap" }, themeSelect),
+    sync,
+  };
 }
 
-export function createHeaderActions(): HTMLElement {
-  const state = appStore.getState();
-
-  const isLoggedIn = state.isAuthenticated;
-  const userName = isLoggedIn
-    ? state.handle || "Creator"
-    : "Guest";
-
+export function createHeaderActions(): {
+  element: HTMLElement;
+  destroy: () => void;
+} {
+  const userNameNode = document.createTextNode("");
   const workspaceBadge = span(
     { className: "workspace-badge" },
     span({ className: "workspace-dot" }),
-    `Workspace · ${userName}`
-  );
-
-  const statusBadge = span(
-    { className: "active-status-badge" },
-    span({ className: "active-status-dot" }),
-    "Active"
+    userNameNode
   );
 
   const themeSelector = createThemeSelector();
+  let isLoggingOut = false;
 
-  const authButton = button(
-    {
-      type: "button",
-      className: "header-action-btn",
-      onClick: () => {
-        if (isLoggedIn) {
-          void apiFetch('/logout', { method: 'POST' }).finally(() => {
-            authActions.logout();
-            router.navigate("/login");
-          });
-          return;
-        }
+  const authButton = button({
+    type: "button",
+    className: "header-action-btn",
+    onClick: async () => {
+      const { isAuthenticated } = appStore.getState();
 
+      if (!isAuthenticated) {
         authActions.guest();
         router.navigate("/login");
-      },
-    },
-    isLoggedIn ? "Logout" : "Login"
-  );
+        return;
+      }
 
-  return div(
-    { className: "header-meta" },
-    workspaceBadge,
-    statusBadge,
-    themeSelector,
-    authButton
-  );
+      if (isLoggingOut) return;
+      isLoggingOut = true;
+      authButton.setAttribute("disabled", "true");
+      authButton.textContent = "Logging out...";
+
+      try {
+        await apiFetch("/logout", { method: "POST" });
+      } finally {
+        isLoggingOut = false;
+        authButton.removeAttribute("disabled");
+        authActions.logout();
+        router.navigate("/login");
+      }
+    },
+  });
+
+  // Reactive state synchronization
+  const updateUI = (state = appStore.getState()) => {
+    userNameNode.textContent = state.isAuthenticated
+      ? state.handle || "Creator"
+      : "Guest";
+
+    if (!isLoggingOut) {
+      authButton.textContent = state.isAuthenticated ? "Logout" : "Login";
+    }
+
+    themeSelector.sync(state.theme, state.editorTheme);
+  };
+
+  // Initial render + store subscription
+  updateUI();
+  const unsubscribe = appStore.subscribe?.(updateUI) ?? (() => {});
+
+  return {
+    element: div(
+      { className: "header-meta" },
+      workspaceBadge,
+      themeSelector.element,
+      authButton
+    ),
+    destroy: unsubscribe,
+  };
 }
 
 export function createAppHeader(): HTMLElement {
   const brand = div(
     { className: "brand-block" },
-    div(
-      { className: "brand-mark" },
-      "P"
-    ),
-    div(
-      { className: "brand-copy" },
-      h1({}, "PixelForge Studio"),
-    )
+    div({ className: "brand-mark", "aria-hidden": "true" }, "P"),
+    div({ className: "brand-copy" }, h1({}, "PixelForge Studio"))
   );
 
-  const brandRow = div(
-    { className: "brand-row" },
-    brand,
-    createHeaderActions()
-  );
+  const actions = createHeaderActions();
 
-  const navShell = div(
-    { className: "nav-shell" },
-    createNavElement()
-  );
-
-  return header(
+  const headerEl = header(
     { className: "app-header" },
-    brandRow,
-    navShell
+    div({ className: "brand-row" }, brand, actions.element),
+    div({ className: "nav-shell" }, createNavElement())
   );
+
+  // Attach cleanup hook if your router/DOM manager supports lifecycle disposal
+  (headerEl as HTMLElement & { cleanup?: () => void }).cleanup = actions.destroy;
+
+  return headerEl;
 }
