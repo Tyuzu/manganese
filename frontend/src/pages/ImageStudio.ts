@@ -23,32 +23,39 @@ import '../../css/imagestudio.css';
 
 import {
   DEFAULT_FILTERS,
-  type CropRect,
   type EditorDocument,
   type ExportMime,
   type FilterState,
-  type ProjectState,
   type RenderResult,
   type StoredProject,
 } from './image-studio/types';
 import {
   BitmapCache,
   WorkerRenderer,
-  blobToDataUrl,
   canvasToBlob,
   clamp,
-  createId,
-  dataUrlToBlob,
-  decodeImageWithOrientation,
-  downloadBlob,
   getGeometry,
-  mimeExtension,
   normalizedRotation,
   renderFallback,
   stateFromDocument,
 } from './image-studio/renderer';
 import { ProjectDatabase } from './image-studio/storage';
 import { buildFilterControls, buildImageStudioShell } from './image-studio/dom';
+import {
+  createDocumentFromBlob,
+  getPreviewDimensions,
+  previewCacheKey,
+  readCropInputs,
+  resizeMaskCanvas,
+} from './image-studio/document';
+import {
+  downloadRenderResult,
+  exportImage as exportImageWithRenderer,
+} from './image-studio/export';
+import {
+  exportProjectJson as saveProjectJson,
+  parseProjectJson,
+} from './image-studio/project';
 
 export function createImageEditorPage(): HTMLDivElement {
   const root = buildImageStudioShell();
@@ -131,45 +138,6 @@ export function createImageEditorPage(): HTMLDivElement {
     scheduleRender(45);
     scheduleAutosave();
     renderTabs();
-  }
-
-  function resizeMaskCanvas(
-    doc: EditorDocument,
-    preserve = true
-  ): void {
-    const geometry = getGeometry(doc);
-
-    if (
-      doc.maskCanvas.width === geometry.width &&
-      doc.maskCanvas.height === geometry.height
-    ) {
-      return;
-    }
-
-    const oldCanvas = doc.maskCanvas;
-    const newCanvas = document.createElement("canvas");
-
-    newCanvas.width = geometry.width;
-    newCanvas.height = geometry.height;
-
-    const ctx = newCanvas.getContext("2d");
-
-    if (ctx && preserve && doc.hasMask) {
-      ctx.drawImage(
-        oldCanvas,
-        0,
-        0,
-        oldCanvas.width,
-        oldCanvas.height,
-        0,
-        0,
-        newCanvas.width,
-        newCanvas.height
-      );
-    }
-
-    doc.maskCanvas = newCanvas;
-    doc.maskRevision++;
   }
 
   function closeDocument(id: string): void {
@@ -329,6 +297,7 @@ export function createImageEditorPage(): HTMLDivElement {
     canvasFrame.hidden = false;
 
     query<HTMLElement>('[data-role="document-info"]').textContent =
+      doc.name + " · " + doc.width + " × " + doc
       doc.name + " · " + doc.width + " × " + doc.height;
 
     for (const input of controls) {
@@ -464,58 +433,6 @@ export function createImageEditorPage(): HTMLDivElement {
 
     query<HTMLElement>('[data-role="render-info"]').textContent =
       bitmap.width + " × " + bitmap.height + " preview";
-  }
-
-  function getPreviewDimensions(doc: EditorDocument): {
-    width: number;
-    height: number;
-  } {
-    const geometry = getGeometry(doc);
-
-    const fit = Math.min(
-      1,
-      1080 / geometry.width,
-      720 / geometry.height
-    );
-
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
-
-    /*
-     * At low zoom, fewer pixels are needed.
-     * At high zoom, the preview gains resolution up to the source resolution.
-     * The 3072px cap avoids needlessly large preview surfaces.
-     */
-    const scale = Math.min(
-      1,
-      3072 / Math.max(geometry.width, geometry.height),
-      Math.max(0.05, fit * doc.zoom * dpr)
-    );
-
-    return {
-      width: Math.max(1, Math.round(geometry.width * scale)),
-      height: Math.max(1, Math.round(geometry.height * scale)),
-    };
-  }
-
-  function previewCacheKey(
-    doc: EditorDocument,
-    width: number,
-    height: number
-  ): string {
-    return JSON.stringify({
-      id: doc.id,
-      width,
-      height,
-      filters: doc.filters,
-      crop: doc.crop,
-      rotation: doc.rotation,
-      flipX: doc.flipX,
-      flipY: doc.flipY,
-      maskEnabled: doc.maskEnabled,
-      maskRevision: doc.maskRevision,
-      hasMask: doc.hasMask,
-      text: doc.text,
-    });
   }
 
   async function renderPreview(): Promise<void> {
@@ -770,65 +687,6 @@ export function createImageEditorPage(): HTMLDivElement {
     scheduleAutosave();
   }
 
-  async function createDocumentFromBlob(
-    blob: Blob,
-    name: string,
-    state?: Partial<ProjectState>,
-    maskBlob?: Blob | null
-  ): Promise<EditorDocument> {
-    const bitmap = await decodeImageWithOrientation(blob);
-
-    const doc: EditorDocument = {
-      id: state?.id || createId(),
-      name: state?.name || name,
-      width: bitmap.width,
-      height: bitmap.height,
-      filters: {
-        ...DEFAULT_FILTERS,
-        ...(state?.filters || {}),
-      },
-      crop: state?.crop ? { ...state.crop } : null,
-      rotation: normalizedRotation(state?.rotation || 0),
-      flipX: !!state?.flipX,
-      flipY: !!state?.flipY,
-      zoom: clamp(state?.zoom || 1, 0.25, 4),
-      panX: state?.panX ?? 0,
-      panY: state?.panY ?? 0,
-      brushSize: clamp(state?.brushSize || 32, 2, 200),
-      maskEnabled: !!state?.maskEnabled,
-      text: state?.text || "",
-      source: blob,
-      bitmap,
-      maskCanvas: document.createElement("canvas"),
-      hasMask: false,
-      maskRevision: 0,
-      revision: 0,
-    };
-
-    const geometry = getGeometry(doc);
-
-    doc.maskCanvas.width = geometry.width;
-    doc.maskCanvas.height = geometry.height;
-
-    if (maskBlob) {
-      const maskBitmap = await createImageBitmap(maskBlob);
-      const maskCtx = doc.maskCanvas.getContext("2d");
-
-      maskCtx?.drawImage(
-        maskBitmap,
-        0,
-        0,
-        doc.maskCanvas.width,
-        doc.maskCanvas.height
-      );
-
-      maskBitmap.close();
-      doc.hasMask = true;
-    }
-
-    return doc;
-  }
-
   async function openImageFiles(files: FileList | File[]): Promise<void> {
     for (const file of Array.from(files)) {
       if (!file.type.startsWith("image/")) continue;
@@ -838,10 +696,7 @@ export function createImageEditorPage(): HTMLDivElement {
       try {
         setStatus("Opening " + file.name + "…");
 
-        const doc = await createDocumentFromBlob(
-          file,
-          file.name
-        );
+        const doc = await createDocumentFromBlob(file, file.name);
 
         await registerDocument(doc);
       } catch (error) {
@@ -908,196 +763,46 @@ export function createImageEditorPage(): HTMLDivElement {
 
   async function exportProjectJson(): Promise<void> {
     const doc = activeDocument();
-
     if (!doc) return;
 
     try {
       setStatus("Preparing portable project…");
-
-      const sourceData = await blobToDataUrl(doc.source);
-
-      const maskData = doc.hasMask
-        ? await blobToDataUrl(
-            await canvasToBlob(doc.maskCanvas, "image/png")
-          )
-        : null;
-
-      const project = {
-        format: "image-studio-project",
-        version: 1,
-        state: stateFromDocument(doc),
-        assets: {
-          source: sourceData,
-          mask: maskData,
-        },
-      };
-
-      const blob = new Blob(
-        [JSON.stringify(project)],
-        { type: "application/json" }
-      );
-
-      const filename =
-        doc.name.replace(/\.[^.]+$/, "") + ".image-studio.json";
-
-      downloadBlob(blob, filename);
+      await saveProjectJson(doc);
       setStatus("Project JSON exported");
     } catch (error) {
-      setStatus(
-        error instanceof Error
-          ? "Project export failed: " + error.message
-          : "Project export failed"
-      );
+      setStatus(error instanceof Error ? "Project export failed: " + error.message : "Project export failed");
     }
   }
 
   async function importProjectJson(file: File): Promise<void> {
     try {
       setStatus("Importing project…");
-
-      const text = await file.text();
-      const parsed = JSON.parse(text);
-
-      if (
-        parsed.format !== "image-studio-project" ||
-        parsed.version !== 1 ||
-        !parsed.assets?.source ||
-        !parsed.state
-      ) {
-        throw new Error("Unsupported or invalid project file.");
-      }
-
-      const source = dataUrlToBlob(parsed.assets.source);
-
-      const mask = parsed.assets.mask
-        ? dataUrlToBlob(parsed.assets.mask)
-        : null;
-
-      const state = parsed.state as ProjectState;
-
-      const doc = await createDocumentFromBlob(
-        source,
-        state.name || "Imported project",
-        {
-          ...state,
-          id: createId(),
-        },
-        mask
-      );
-
+      const parsed = await parseProjectJson(file);
+      const doc = await createDocumentFromBlob(parsed.source, parsed.state.name || "Imported project", { ...parsed.state, id: crypto.randomUUID() }, parsed.mask);
       await registerDocument(doc);
-
       setStatus("Project imported");
     } catch (error) {
-      setStatus(
-        error instanceof Error
-          ? "Project import failed: " + error.message
-          : "Project import failed"
-      );
+      setStatus(error instanceof Error ? "Project import failed: " + error.message : "Project import failed");
     }
   }
 
   async function exportImage(): Promise<void> {
     const doc = activeDocument();
-
     if (!doc) return;
 
-    const button = root.querySelector<HTMLButtonElement>(
-      '[data-action="export"]'
-    );
-
+    const button = root.querySelector<HTMLButtonElement>('[data-action="export"]');
     const mime = fileFormat.value as ExportMime;
-    const quality =
-      Number(query<HTMLInputElement>('[data-role="quality"]').value) / 100;
+    const quality = Number(query<HTMLInputElement>('[data-role="quality"]').value) / 100;
 
     button?.setAttribute("disabled", "true");
 
-    let maskBitmap: ImageBitmap | null = null;
-
     try {
       setStatus("Preparing full-resolution export…");
-
-      const geometry = getGeometry(doc);
-
-      if (doc.hasMask && doc.maskEnabled) {
-        maskBitmap = await createImageBitmap(doc.maskCanvas);
-      }
-
-      let result: RenderResult;
-
-      if (renderer.available) {
-        const render = renderer.render(
-          {
-            docId: doc.id,
-            width: geometry.width,
-            height: geometry.height,
-            crop: geometry.crop,
-            rotation: doc.rotation,
-            flipX: doc.flipX,
-            flipY: doc.flipY,
-            filters: { ...doc.filters },
-            maskEnabled: doc.maskEnabled,
-            isExport: true,
-            mime,
-            quality,
-            text: doc.text,
-          },
-          maskBitmap,
-          (progress) => {
-            setStatus("Exporting… " + Math.round(progress * 100) + "%");
-          }
-        );
-
-        maskBitmap = null;
-        activeJob = render.id;
-
-        result = await render.promise;
-
-        if (activeJob === render.id) {
-          activeJob = 0;
-        }
-      } else {
-        result = await renderFallback(
-          doc,
-          geometry.width,
-          geometry.height,
-          maskBitmap,
-          mime,
-          quality
-        );
-
-        maskBitmap?.close();
-        maskBitmap = null;
-      }
-
-      if (!result.blob) {
-        throw new Error("The renderer did not return an export file.");
-      }
-
-      const actualMime = result.blob.type || mime;
-      const extension = mimeExtension(actualMime);
-
-      const filename =
-        doc.name.replace(/\.[^.]+$/, "") + "-edited." + extension;
-
-      downloadBlob(result.blob, filename);
-
-      setStatus(
-        "Exported " +
-        result.width +
-        " × " +
-        result.height +
-        " " +
-        extension.toUpperCase()
-      );
+      const result = await exportImageWithRenderer(doc, renderer, mime, quality, setStatus);
+      downloadRenderResult(doc, result, mime);
+      setStatus("Export complete: " + result.width + " × " + result.height);
     } catch (error) {
-      maskBitmap?.close();
-
-      setStatus(
-        error instanceof Error
-          ? "Export failed: " + error.message
-          : "Export failed"
-      );
+      setStatus(error instanceof Error ? "Export failed: " + error.message : "Export failed");
     } finally {
       button?.removeAttribute("disabled");
     }
@@ -1255,36 +960,6 @@ export function createImageEditorPage(): HTMLDivElement {
     updateRevision(doc);
   }, { passive: false });
 
-  function readCropInputs(): CropRect | null {
-    const doc = activeDocument();
-
-    if (!doc) return null;
-
-    const x = Number(query<HTMLInputElement>('[data-role="crop-x"]').value);
-    const y = Number(query<HTMLInputElement>('[data-role="crop-y"]').value);
-    const width = Number(query<HTMLInputElement>('[data-role="crop-width"]').value);
-    const height = Number(query<HTMLInputElement>('[data-role="crop-height"]').value);
-
-    if (
-      !Number.isFinite(x) ||
-      !Number.isFinite(y) ||
-      !Number.isFinite(width) ||
-      !Number.isFinite(height)
-    ) {
-      return null;
-    }
-
-    const left = clamp(Math.round(x), 0, doc.width - 1);
-    const top = clamp(Math.round(y), 0, doc.height - 1);
-
-    return {
-      x: left,
-      y: top,
-      width: clamp(Math.round(width), 1, doc.width - left),
-      height: clamp(Math.round(height), 1, doc.height - top),
-    };
-  }
-
   function resetEdits(): void {
     const doc = activeDocument();
 
@@ -1362,7 +1037,7 @@ export function createImageEditorPage(): HTMLDivElement {
 
       case "apply-crop":
         if (doc) {
-          const crop = readCropInputs();
+          const crop = readCropInputs(root, doc);
 
           if (!crop) {
             setStatus("Invalid crop dimensions");

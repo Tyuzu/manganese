@@ -1,0 +1,51 @@
+import type { EditorDocument, ProjectState } from './types';
+import {
+  blobToDataUrl,
+  canvasToBlob,
+  dataUrlToBlob,
+  downloadBlob,
+  stateFromDocument,
+} from './renderer';
+
+export async function exportProjectJson(doc: EditorDocument): Promise<void> {
+  const source = await blobToDataUrl(doc.source);
+  const mask = doc.hasMask
+    ? await blobToDataUrl(await canvasToBlob(doc.maskCanvas, 'image/png'))
+    : null;
+
+  const project = {
+    format: 'image-studio-project',
+    version: 1,
+    state: stateFromDocument(doc),
+    assets: { source, mask },
+  };
+
+  const blob = new Blob([JSON.stringify(project)], { type: 'application/json' });
+  const filename = doc.name.replace(/\.[^.]+$/, '') + '.image-studio.json';
+  downloadBlob(blob, filename);
+}
+
+export type ParsedProject = {
+  state: ProjectState;
+  source: Blob;
+  mask: Blob | null;
+};
+
+export async function parseProjectJson(file: File): Promise<ParsedProject> {
+  const parsed = JSON.parse(await file.text());
+
+  if (
+    parsed.format !== 'image-studio-project' ||
+    parsed.version !== 1 ||
+    !parsed.assets?.source ||
+    !parsed.state
+  ) {
+    throw new Error('Unsupported or invalid project file.');
+  }
+
+  return {
+    state: parsed.state as ProjectState,
+    source: dataUrlToBlob(parsed.assets.source),
+    mask: parsed.assets.mask ? dataUrlToBlob(parsed.assets.mask) : null,
+  };
+}

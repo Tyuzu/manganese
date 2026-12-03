@@ -1,0 +1,131 @@
+import { DEFAULT_FILTERS, type CropRect, type EditorDocument, type FilterState, type ProjectState } from './types';
+import {
+  clamp,
+  createId,
+  decodeImageWithOrientation,
+  getGeometry,
+  normalizedRotation,
+} from './renderer';
+
+export async function createDocumentFromBlob(
+  blob: Blob,
+  name: string,
+  state?: Partial<ProjectState>,
+  maskBlob?: Blob | null,
+): Promise<EditorDocument> {
+  const bitmap = await decodeImageWithOrientation(blob);
+
+  const doc: EditorDocument = {
+    id: state?.id || createId(),
+    name: state?.name || name,
+    width: bitmap.width,
+    height: bitmap.height,
+    filters: { ...DEFAULT_FILTERS, ...(state?.filters || {}) } as FilterState,
+    crop: state?.crop ? { ...state.crop } : null,
+    rotation: normalizedRotation(state?.rotation ?? (state ? 0 : 180)),
+    flipX: state ? !!state.flipX : true,
+    flipY: !!state?.flipY,
+    zoom: clamp(state?.zoom || 1, 0.25, 4),
+    panX: state?.panX ?? 0,
+    panY: state?.panY ?? 0,
+    brushSize: clamp(state?.brushSize || 32, 2, 200),
+    maskEnabled: !!state?.maskEnabled,
+    text: state?.text || '',
+    source: blob,
+    bitmap,
+    maskCanvas: document.createElement('canvas'),
+    hasMask: false,
+    maskRevision: 0,
+    revision: 0,
+  };
+
+  const geometry = getGeometry(doc);
+  doc.maskCanvas.width = geometry.width;
+  doc.maskCanvas.height = geometry.height;
+
+  if (maskBlob) {
+    const maskBitmap = await createImageBitmap(maskBlob);
+    const maskContext = doc.maskCanvas.getContext('2d');
+
+    maskContext?.drawImage(maskBitmap, 0, 0, doc.maskCanvas.width, doc.maskCanvas.height);
+    maskBitmap.close();
+    doc.hasMask = true;
+  }
+
+  return doc;
+}
+
+export function resizeMaskCanvas(doc: EditorDocument, preserve = true): void {
+  const geometry = getGeometry(doc);
+
+  if (doc.maskCanvas.width === geometry.width && doc.maskCanvas.height === geometry.height) return;
+
+  const oldCanvas = doc.maskCanvas;
+  const newCanvas = document.createElement('canvas');
+  newCanvas.width = geometry.width;
+  newCanvas.height = geometry.height;
+
+  const context = newCanvas.getContext('2d');
+
+  if (context && preserve && doc.hasMask) {
+    context.drawImage(oldCanvas, 0, 0, oldCanvas.width, oldCanvas.height, 0, 0, newCanvas.width, newCanvas.height);
+  }
+
+  doc.maskCanvas = newCanvas;
+  doc.maskRevision++;
+}
+
+export function getPreviewDimensions(doc: EditorDocument): { width: number; height: number } {
+  const geometry = getGeometry(doc);
+  const fit = Math.min(1, 1080 / geometry.width, 720 / geometry.height);
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const scale = Math.min(1, 3072 / Math.max(geometry.width, geometry.height), Math.max(0.05, fit * doc.zoom * dpr));
+
+  return {
+    width: Math.max(1, Math.round(geometry.width * scale)),
+    height: Math.max(1, Math.round(geometry.height * scale)),
+  };
+}
+
+export function previewCacheKey(doc: EditorDocument, width: number, height: number): string {
+  return JSON.stringify({
+    id: doc.id,
+    width,
+    height,
+    filters: doc.filters,
+    crop: doc.crop,
+    rotation: doc.rotation,
+    flipX: doc.flipX,
+    flipY: doc.flipY,
+    maskEnabled: doc.maskEnabled,
+    maskRevision: doc.maskRevision,
+    hasMask: doc.hasMask,
+    text: doc.text,
+  });
+}
+
+export function readCropInputs(root: HTMLElement, doc: EditorDocument): CropRect | null {
+  const xInput = root.querySelector<HTMLInputElement>('[data-role="crop-x"]');
+  const yInput = root.querySelector<HTMLInputElement>('[data-role="crop-y"]');
+  const widthInput = root.querySelector<HTMLInputElement>('[data-role="crop-width"]');
+  const heightInput = root.querySelector<HTMLInputElement>('[data-role="crop-height"]');
+
+  if (!xInput || !yInput || !widthInput || !heightInput) return null;
+
+  const x = Number(xInput.value);
+  const y = Number(yInput.value);
+  const width = Number(widthInput.value);
+  const height = Number(heightInput.value);
+
+  if (![x, y, width, height].every(Number.isFinite)) return null;
+
+  const left = clamp(Math.round(x), 0, doc.width - 1);
+  const top = clamp(Math.round(y), 0, doc.height - 1);
+
+  return {
+    x: left,
+    y: top,
+    width: clamp(Math.round(width), 1, doc.width - left),
+    height: clamp(Math.round(height), 1, doc.height - top),
+  };
+}
