@@ -13,6 +13,9 @@ import (
 func NewRouter(cfg config.Config) stdhttp.Handler {
 	router := httprouter.New()
 
+	router.GET("/health", Health)
+	router.GET("/ready", Readiness)
+	router.GET("/metrics", PrometheusMetrics)
 	router.GET("/api/v1/health", Health)
 	router.GET("/api/v1/ready", Readiness)
 	router.GET("/api/v1/readiness", Readiness)

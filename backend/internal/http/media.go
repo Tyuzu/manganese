@@ -5,7 +5,9 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 
 	"github.com/julienschmidt/httprouter"
@@ -35,7 +37,7 @@ func Health(w http.ResponseWriter, r *http.Request, _ httprouter.Params) {
 	writeJSON(w, http.StatusOK, map[string]interface{}{
 		"status":    "ok",
 		"service":   "dolomite-media-server",
-		"checks":    map[string]string{"http": "ready"},
+		"checks":    map[string]string{"process": "alive", "http": "ready"},
 		"requestId": requestID(r),
 	})
 }
@@ -50,17 +52,33 @@ func Liveness(w http.ResponseWriter, r *http.Request, _ httprouter.Params) {
 func Readiness(w http.ResponseWriter, r *http.Request, _ httprouter.Params) {
 	w.Header().Set("Content-Type", "application/json")
 
-	// Check FFmpeg availability
 	_, ffmpegErr := exec.LookPath("ffmpeg")
 	ffmpegReady := ffmpegErr == nil
+
+	storageReady := false
+	storagePath := filepath.Join(os.TempDir(), "dolomite-exports")
+	if err := os.MkdirAll(storagePath, 0o755); err == nil {
+		probePath := filepath.Join(storagePath, ".readiness-check")
+		if err := os.WriteFile(probePath, []byte("ok"), 0o600); err == nil {
+			storageReady = true
+			_ = os.Remove(probePath)
+		}
+	}
+
+	ready := ffmpegReady && storageReady
 	status := http.StatusOK
-	checks := map[string]interface{}{"http": "ready", "ffmpeg": "ready"}
+	checks := map[string]interface{}{"http": "ready", "ffmpeg": "ready", "storage": "ready"}
 	if !ffmpegReady {
-		status = http.StatusServiceUnavailable
 		checks["ffmpeg"] = "unavailable"
 	}
+	if !storageReady {
+		checks["storage"] = "unavailable"
+	}
+	if !ready {
+		status = http.StatusServiceUnavailable
+	}
 	writeJSON(w, status, map[string]interface{}{
-		"status":    map[bool]string{true: "ready", false: "degraded"}[ffmpegReady],
+		"status":    map[bool]string{true: "ready", false: "degraded"}[ready],
 		"service":   "dolomite-media-server",
 		"checks":    checks,
 		"requestId": requestID(r),
@@ -138,4 +156,22 @@ func processMedia(w http.ResponseWriter, r *http.Request, mediaType string) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusOK)
 	_ = json.NewEncoder(w).Encode(response)
+}
+
+func checkStorageWritable(path string) bool {
+	testFile := filepath.Join(path, "test.txt")
+	defer os.Remove(testFile) // Clean up the test file afterwards
+
+	// Try to create and remove a test file to check write access
+	if err := os.WriteFile(testFile, []byte("test"), 0666); err != nil {
+		return false
+	}
+	return true
+}
+
+func PrometheusMetrics(w http.ResponseWriter, r *http.Request, _ httprouter.Params) {
+	w.Header().Set("Content-Type", "text/plain; version=0.0.4")
+	_, _ = fmt.Fprintf(w, "# HELP dolomite_http_requests_total Total HTTP requests.\n# TYPE dolomite_http_requests_total counter\ndolomite_http_requests_total %d\n", requestTotal.Load())
+	_, _ = fmt.Fprintf(w, "# HELP dolomite_http_errors_total HTTP responses with status 4xx or 5xx.\n# TYPE dolomite_http_errors_total counter\ndolomite_http_errors_total %d\n", errorTotal.Load())
+	_, _ = fmt.Fprintf(w, "# HELP dolomite_http_active_requests Currently active HTTP requests.\n# TYPE dolomite_http_active_requests gauge\ndolomite_http_active_requests %d\n", activeRequests.Load())
 }

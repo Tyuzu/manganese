@@ -75,7 +75,7 @@ func processVideoExportWithProgressFFmpeg(job *exportJob, req mediaRequest) (med
 		return mediaResponse{}, err
 	}
 
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
+	ctx, cancel := context.WithTimeout(ExportContext(), 10*time.Minute)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, "ffmpeg", args...)
 	stderrPipe, err := cmd.StderrPipe()

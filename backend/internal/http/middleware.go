@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"nae/internal/config"
@@ -32,9 +33,12 @@ const (
 )
 
 var (
-	visitors = make(map[string]*visitor)
-	mu       sync.Mutex
-	logger   = slog.New(slog.NewJSONHandler(os.Stdout, nil))
+	visitors       = make(map[string]*visitor)
+	mu             sync.Mutex
+	logger         = slog.New(slog.NewJSONHandler(os.Stdout, nil))
+	requestTotal   atomic.Uint64
+	errorTotal     atomic.Uint64
+	activeRequests atomic.Int64
 )
 
 func clientIP(r *http.Request) string {
@@ -249,7 +253,13 @@ func Observability(next http.Handler) http.Handler {
 		r.Header.Set("X-Request-ID", requestID)
 		recorder := &statusRecorder{ResponseWriter: w, status: http.StatusOK}
 		started := time.Now()
+		requestTotal.Add(1)
+		activeRequests.Add(1)
 		next.ServeHTTP(recorder, r)
+		activeRequests.Add(-1)
+		if recorder.status >= 400 {
+			errorTotal.Add(1)
+		}
 		logger.Info("http_request",
 			"request_id", requestID,
 			"method", r.Method,

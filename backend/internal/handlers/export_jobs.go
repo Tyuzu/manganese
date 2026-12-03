@@ -1,13 +1,47 @@
 package handlers
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"sync"
 	"time"
 )
 
-var exportJobs sync.Map
+var (
+	exportJobs                  sync.Map
+	exportLifecycleMu           sync.RWMutex
+	exportJobTTL                = 24 * time.Hour
+	exportContext, exportCancel = context.WithCancel(context.Background())
+)
+
+func ConfigureExportLifecycle(ttl time.Duration) {
+	if ttl <= 0 {
+		ttl = 24 * time.Hour
+	}
+	exportLifecycleMu.Lock()
+	exportJobTTL = ttl
+	exportLifecycleMu.Unlock()
+}
+
+func ExportContext() context.Context {
+	return exportContext
+}
+
+func ShutdownExports() {
+	exportCancel()
+	exportJobs.Range(func(key, value interface{}) bool {
+		if job, ok := value.(*exportJob); ok && job != nil {
+			job.update("cancelled", "Server shutdown cancelled export", "", "server shutdown", 0)
+			if job.Output != "" {
+				_ = os.Remove(job.Output)
+			}
+		}
+		exportJobs.Delete(key)
+		return true
+	})
+	_ = os.RemoveAll(filepath.Join(os.TempDir(), "dolomite-exports"))
+}
 
 type exportJob struct {
 	mu        sync.RWMutex
@@ -67,9 +101,12 @@ func cleanupExportJobsAndFiles() {
 	ticker := time.NewTicker(time.Hour)
 	defer ticker.Stop()
 	for now := range ticker.C {
+		exportLifecycleMu.RLock()
+		ttl := exportJobTTL
+		exportLifecycleMu.RUnlock()
 		exportJobs.Range(func(key, value interface{}) bool {
 			job, ok := value.(*exportJob)
-			if ok && now.Sub(job.snapshot().UpdatedAt) > 24*time.Hour {
+			if ok && now.Sub(job.snapshot().UpdatedAt) > ttl {
 				if job.Output != "" {
 					_ = os.Remove(job.Output)
 				}
@@ -82,7 +119,7 @@ func cleanupExportJobsAndFiles() {
 		if err == nil {
 			for _, entry := range entries {
 				info, err := entry.Info()
-				if err == nil && now.Sub(info.ModTime()) > 24*time.Hour {
+				if err == nil && now.Sub(info.ModTime()) > ttl {
 					_ = os.Remove(filepath.Join(dir, entry.Name()))
 				}
 			}
