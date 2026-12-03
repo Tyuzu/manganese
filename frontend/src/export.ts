@@ -68,7 +68,6 @@ export function bootstrapDolomite(options: DolomiteBootstrapOptions = {}): Dolom
 
   const unauthorizedHandler = () => {
     authActions.logout();
-    router.navigate('/login');
   };
 
   window.addEventListener('auth:unauthorized', unauthorizedHandler);

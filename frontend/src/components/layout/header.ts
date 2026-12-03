@@ -122,10 +122,10 @@ export function createHeaderActions(): HTMLElement {
         }
 
         authActions.guest();
-        router.navigate("/");
+        router.navigate("/login");
       },
     },
-    isLoggedIn ? "Logout" : "Guest Mode"
+    isLoggedIn ? "Logout" : "Login"
   );
 
   return div(

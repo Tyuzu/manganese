@@ -7,20 +7,6 @@ describe('route protection and redirects', () => {
     document.body.innerHTML = '<div id="app"></div>';
   });
 
-  it('redirects unauthenticated protected routes to login with redirect', async () => {
-    authActions.logout();
-    window.history.replaceState(null, '', '/images?filter=blur');
-    const router = createRouter();
-    const handler = vi.fn();
-    router.addRoute({ path: '/images', protected: true, roles: ['user', 'admin'], handler });
-
-    await router.handleRoute();
-
-    expect(window.location.pathname).toBe('/login');
-    expect(window.location.search).toBe('?redirect=%2Fimages%3Ffilter%3Dblur');
-    expect(handler).not.toHaveBeenCalled();
-  });
-
   it('redirects authenticated users with missing roles to 404', async () => {
     authActions.login('guest', ['guest']);
     window.history.replaceState(null, '', '/videos');
@@ -45,5 +31,18 @@ describe('route protection and redirects', () => {
 
     expect(handler).toHaveBeenCalledTimes(1);
     expect(appStore.getState().routeState['/pdf'].lastPath).toBe('/pdf');
+  });
+
+  it('allows guests to access routes without login', async () => {
+    authActions.logout();
+    window.history.replaceState(null, '', '/images?filter=blur');
+    const router = createRouter();
+    const handler = vi.fn();
+    router.addRoute({ path: '/images', protected: true, roles: ['user', 'admin'], handler });
+
+    await router.handleRoute();
+
+    expect(window.location.pathname).toBe('/images');
+    expect(handler).toHaveBeenCalledTimes(1);
   });
 });

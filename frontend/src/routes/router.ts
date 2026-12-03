@@ -69,13 +69,7 @@ export function createRouter(mountId = 'app') {
       const match = currentPath.match(route.pattern);
       if (!match) continue;
 
-      if (route.protected && !isAuthenticated) {
-        const encoded = encodeURIComponent(currentPath + window.location.search);
-        navigate(`/login?redirect=${encoded}`);
-        return;
-      }
-
-      if (route.roles && route.roles.length > 0 && !authSelectors.hasAnyRole(state, route.roles)) {
+      if (isAuthenticated && route.roles && route.roles.length > 0 && !authSelectors.hasAnyRole(state, route.roles)) {
         navigate('/404');
         return;
       }

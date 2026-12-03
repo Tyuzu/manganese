@@ -6,6 +6,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/joho/godotenv"
 )
 
 // Config contains the runtime server settings for the application.
@@ -22,6 +24,10 @@ type Config struct {
 	MaxRequestBytes   int64
 	FFmpegTimeout     time.Duration
 	ExportJobTTL      time.Duration
+	DatabaseURL       string
+	RefreshTokenTTL   time.Duration
+	LoginMaxAttempts  int
+	LoginLockDuration time.Duration
 	AdminUsername     string
 	AdminPassword     string
 	AdminPasswordHash string
@@ -36,6 +42,19 @@ func env(name, fallback string) string {
 
 // Default loads configuration from environment variables.
 func Default() (Config, error) {
+	envFiles := []string{".env", "backend/.env", "../.env"}
+	loaded := false
+	for _, envFile := range envFiles {
+		if _, err := os.Stat(envFile); err == nil {
+			if err := godotenv.Load(envFile); err != nil {
+				return Config{}, fmt.Errorf("failed to load %s: %w", envFile, err)
+			}
+			loaded = true
+			break
+		}
+	}
+	_ = loaded
+
 	ttlMinutes, err := strconv.Atoi(env("AUTH_TOKEN_TTL_MINUTES", "60"))
 	if err != nil || ttlMinutes <= 0 {
 		return Config{}, fmt.Errorf("AUTH_TOKEN_TTL_MINUTES must be a positive integer")
@@ -53,6 +72,9 @@ func Default() (Config, error) {
 	secret := strings.TrimSpace(os.Getenv("JWT_SECRET"))
 	if secret == "" {
 		return Config{}, fmt.Errorf("JWT_SECRET is required")
+	}
+	if strings.EqualFold(environment, "production") && len(secret) < 32 {
+		return Config{}, fmt.Errorf("JWT_SECRET must contain at least 32 characters in production")
 	}
 
 	username := env("AUTH_ADMIN_USERNAME", "")
@@ -85,6 +107,21 @@ func Default() (Config, error) {
 		return Config{}, fmt.Errorf("EXPORT_JOB_TTL_HOURS must be a positive integer")
 	}
 
+	refreshTokenTTLMinutes, err := strconv.Atoi(env("REFRESH_TOKEN_TTL_MINUTES", "60"))
+	if err != nil || refreshTokenTTLMinutes <= 0 {
+		return Config{}, fmt.Errorf("REFRESH_TOKEN_TTL_MINUTES must be a positive integer")
+	}
+
+	loginMaxAttempts, err := strconv.Atoi(env("LOGIN_MAX_ATTEMPTS", "5"))
+	if err != nil || loginMaxAttempts <= 0 {
+		return Config{}, fmt.Errorf("LOGIN_MAX_ATTEMPTS must be a positive integer")
+	}
+
+	loginLockDurationMinutes, err := strconv.Atoi(env("LOGIN_LOCK_DURATION_MINUTES", "5"))
+	if err != nil || loginLockDurationMinutes <= 0 {
+		return Config{}, fmt.Errorf("LOGIN_LOCK_DURATION_MINUTES must be a positive integer")
+	}
+
 	return Config{
 		Host:              env("HOST", "localhost"),
 		Port:              env("PORT", "4000"),
@@ -98,6 +135,10 @@ func Default() (Config, error) {
 		MaxRequestBytes:   maxRequestBytes,
 		FFmpegTimeout:     time.Duration(ffmpegTimeoutMinutes) * time.Minute,
 		ExportJobTTL:      time.Duration(exportJobTTLHours) * time.Hour,
+		DatabaseURL:       strings.TrimSpace(os.Getenv("DATABASE_URL")),
+		RefreshTokenTTL:   time.Duration(refreshTokenTTLMinutes) * time.Minute,
+		LoginMaxAttempts:  loginMaxAttempts,
+		LoginLockDuration: time.Duration(loginLockDurationMinutes) * time.Minute,
 		AdminUsername:     username,
 		AdminPassword:     password,
 		AdminPasswordHash: passwordHash,
