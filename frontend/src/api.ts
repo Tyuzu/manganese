@@ -80,7 +80,8 @@ export async function apiFetch<T = any>(endpoint: string, options: ApiOptions = 
     const jsonBody = JSON.stringify(body);
     if (jsonBody.length > 128 * 1024 && typeof CompressionStream !== 'undefined') {
       const stream = new Blob([jsonBody]).stream().pipeThrough(new CompressionStream('gzip'));
-      requestInit.body = await new Response(stream).arrayBuffer();
+      requestInit.body = stream;
+      (requestInit as RequestInit & { duplex?: 'half' }).duplex = 'half';
       headers['Content-Encoding'] = 'gzip';
     } else {
       requestInit.body = jsonBody;

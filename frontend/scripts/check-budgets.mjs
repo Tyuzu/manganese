@@ -1,10 +1,10 @@
-import { readdir, stat } from 'node:fs/promises';
+import { readdir, stat, readFile } from 'node:fs/promises';
 import { gzipSync } from 'node:zlib';
-import { readFile } from 'node:fs/promises';
 
 const dist = new URL('../dist/', import.meta.url);
 const MAX_INITIAL_JS_GZIP_KB = 600;
-const MAX_ASSET_RAW_KB = 1200;
+const MAX_LAZY_CHUNK_RAW_KB = 1200;
+const MAX_TOTAL_ASSET_RAW_MB = 8;
 
 async function collect(directory) {
   const entries = await readdir(directory, { withFileTypes: true });
@@ -19,19 +19,39 @@ async function collect(directory) {
 
 const files = await collect(dist);
 const jsFiles = files.filter((file) => file.pathname.endsWith('.js'));
-let jsGzip = 0;
-let largest = 0;
+const indexFile = new URL('index.html', dist);
+const indexHtml = await readFile(indexFile, 'utf8');
+const initialScriptNames = new Set(
+  [...indexHtml.matchAll(/<script[^>]+src="([^"]+)"/gi)].map((match) => match[1].split('?')[0].split('/').pop())
+);
+
+let initialJsGzip = 0;
+let lazyLargest = 0;
+let totalAssetRaw = 0;
+for (const file of files) {
+  const content = await readFile(file);
+  const size = (await stat(file)).size;
+  totalAssetRaw += size;
+}
 for (const file of jsFiles) {
   const content = await readFile(file);
-  jsGzip += gzipSync(content).length;
-  largest = Math.max(largest, (await stat(file)).size);
+  const rawSize = (await stat(file)).size;
+  const name = file.pathname.split('/').pop();
+  if (initialScriptNames.has(name)) initialJsGzip += gzipSync(content).length;
+  if (!initialScriptNames.has(name)) lazyLargest = Math.max(lazyLargest, rawSize);
 }
-const jsGzipKb = jsGzip / 1024;
-const largestKb = largest / 1024;
-console.log(`Bundle budget: JS gzip ${jsGzipKb.toFixed(1)} KiB; largest JS ${largestKb.toFixed(1)} KiB`);
-if (jsGzipKb > MAX_INITIAL_JS_GZIP_KB) {
-  throw new Error(`Bundle budget exceeded: JS gzip ${jsGzipKb.toFixed(1)} KiB (budget ${MAX_INITIAL_JS_GZIP_KB} KiB)`);
+
+const initialKb = initialJsGzip / 1024;
+const lazyLargestKb = lazyLargest / 1024;
+const totalAssetMb = totalAssetRaw / 1024 / 1024;
+console.log(`Bundle budget: initial JS gzip ${initialKb.toFixed(1)} KiB; largest lazy JS ${lazyLargestKb.toFixed(1)} KiB; total assets ${totalAssetMb.toFixed(2)} MiB`);
+
+if (initialKb > MAX_INITIAL_JS_GZIP_KB) {
+  throw new Error(`Initial bundle budget exceeded: ${initialKb.toFixed(1)} KiB (budget ${MAX_INITIAL_JS_GZIP_KB} KiB)`);
 }
-if (largestKb > MAX_ASSET_RAW_KB) {
-  throw new Error(`Chunk budget exceeded: largest JS ${largestKb.toFixed(1)} KiB (budget ${MAX_ASSET_RAW_KB} KiB)`);
+if (lazyLargestKb > MAX_LAZY_CHUNK_RAW_KB) {
+  throw new Error(`Lazy chunk budget exceeded: ${lazyLargestKb.toFixed(1)} KiB (budget ${MAX_LAZY_CHUNK_RAW_KB} KiB)`);
+}
+if (totalAssetMb > MAX_TOTAL_ASSET_RAW_MB) {
+  throw new Error(`Asset budget exceeded: ${totalAssetMb.toFixed(2)} MiB (budget ${MAX_TOTAL_ASSET_RAW_MB} MiB)`);
 }
