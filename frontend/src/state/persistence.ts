@@ -43,6 +43,10 @@ export function withPersistence<T extends Record<string, any>>(
       store.setState(workingState);
     } catch (error) {
       console.error(`Failed to parse or migrate persisted state for key "${options.key}":`, error);
+      window.dispatchEvent(new CustomEvent('app:persistence-recovery', {
+        detail: { key: options.key, action: 'reset', error },
+      }));
+      try { localStorage.removeItem(options.key); } catch { /* Storage unavailable */ }
     }
   }
 
@@ -56,7 +60,14 @@ export function withPersistence<T extends Record<string, any>>(
     };
 
     const persistAction = () => {
-      localStorage.setItem(options.key, JSON.stringify(envelope));
+      try {
+        localStorage.setItem(options.key, JSON.stringify(envelope));
+      } catch (error) {
+        console.error(`Failed to persist state for key "${options.key}":`, error);
+        window.dispatchEvent(new CustomEvent('app:persistence-recovery', {
+          detail: { key: options.key, action: 'retry', error },
+        }));
+      }
     };
 
     if (debounceDelay > 0) {

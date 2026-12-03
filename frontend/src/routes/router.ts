@@ -16,19 +16,25 @@ interface RouteRecord extends RouteDefinition {
   paramNames: string[];
 }
 
-export function createRouter() {
+export function createRouter(mountId = 'app') {
   const routes: RouteRecord[] = [];
+  let navigationVersion = 0;
+  let destroyed = false;
 
-  window.addEventListener('popstate', () => handleRoute());
-
-  document.addEventListener('click', (e) => {
+  const popstateHandler = () => { void handleRoute(); };
+  const documentClickHandler = (e: MouseEvent) => {
     const target = (e.target as HTMLElement).closest('a[data-link]');
     if (target) {
       e.preventDefault();
       const href = target.getAttribute('href');
       if (href) navigate(href);
     }
-  });
+  };
+
+  window.addEventListener('popstate', popstateHandler);
+  document.addEventListener('click', documentClickHandler);
+
+  const getMount = () => document.getElementById(mountId);
 
   function addRoute(route: RouteDefinition): void {
     const paramNames: string[] = [];
@@ -54,15 +60,15 @@ export function createRouter() {
   }
 
   async function handleRoute(): Promise<void> {
+    if (destroyed) return;
+    const routeVersion = ++navigationVersion;
     const currentPath = window.location.pathname;
     const state = appStore.getState();
     const isAuthenticated = authSelectors.isAuthenticated(state);
 
     for (const route of routes) {
       const match = currentPath.match(route.pattern);
-      if (!match) {
-        continue;
-      }
+      if (!match) continue;
 
       if (route.protected && !isAuthenticated) {
         const encoded = encodeURIComponent(currentPath + window.location.search);
@@ -70,18 +76,13 @@ export function createRouter() {
         return;
       }
 
-      if (route.roles && route.roles.length > 0) {
-        const hasRequiredRole = authSelectors.hasAnyRole(state, route.roles);
-        if (!hasRequiredRole) {
-          navigate('/404');
-          return;
-        }
+      if (route.roles && route.roles.length > 0 && !authSelectors.hasAnyRole(state, route.roles)) {
+        navigate('/404');
+        return;
       }
 
       const params: Record<string, string> = {};
-      route.paramNames.forEach((name, index) => {
-        params[name] = match[index + 1];
-      });
+      route.paramNames.forEach((name, index) => { params[name] = match[index + 1]; });
 
       const routeKey = route.path;
       const currentRouteState = routeStateSelectors.getRouteState(state, routeKey);
@@ -92,37 +93,42 @@ export function createRouter() {
         search: window.location.search,
       });
 
-      const app = document.getElementById('app');
-
+      const app = getMount();
       try {
         const viewResult = route.handler(params);
         if (viewResult instanceof Promise && app) {
-          app.replaceChildren(
-            div({ className: 'route-card' },
-              h2({ className: 'route-loading-title' }, 'Loading module...')
-            )
-          );
+          app.replaceChildren(div({ className: 'route-card route-skeleton' },
+            div({ className: 'route-skeleton-bar' }),
+            div({ className: 'route-skeleton-bar is-short' }),
+            h2({ className: 'route-loading-title' }, 'Loading module...')
+          ));
           await viewResult;
+          if (destroyed || routeVersion !== navigationVersion || window.location.pathname !== currentPath) return;
         }
       } catch (err) {
+        if (destroyed || routeVersion !== navigationVersion) return;
         console.error('Failed to load route chunk or handler:', err);
-        if (app) {
-          app.replaceChildren(createErrorCard('Error', 'Failed to load page component.'));
-        }
+        const mount = getMount();
+        if (mount) mount.replaceChildren(createErrorCard('Error', 'Failed to load page component.'));
       }
       return;
     }
 
-    const app = document.getElementById('app');
+    const app = getMount();
     if (app) {
-      app.replaceChildren(
-        div({ className: 'route-card' },
-          h2({ className: 'route-not-found-title' }, '404 - Page Not Found'),
-          createAnchor({ href: '/', className: 'route-home-btn', 'data-link': '' }, 'Go Home')
-        )
-      );
+      app.replaceChildren(div({ className: 'route-card' },
+        h2({ className: 'route-not-found-title' }, '404 - Page Not Found'),
+        createAnchor({ href: '/', className: 'route-home-btn', 'data-link': '' }, 'Go Home')
+      ));
     }
   }
 
-  return { add, addRoute, navigate, handleRoute };
+  function destroy() {
+    destroyed = true;
+    navigationVersion++;
+    window.removeEventListener('popstate', popstateHandler);
+    document.removeEventListener('click', documentClickHandler);
+  }
+
+  return { add, addRoute, navigate, handleRoute, destroy };
 }

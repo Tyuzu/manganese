@@ -5,13 +5,17 @@ interface PageRouteDefinition extends Omit<RouteDefinition, 'handler'> {
   handler: () => Promise<HTMLElement> | HTMLElement;
 }
 
-export function setupRouter() {
-  const router = createRouter();
-  const app = document.getElementById('app')!;
+export function setupRouter(mountId = 'app') {
+  const router = createRouter(mountId);
+  const app = document.getElementById(mountId)!;
   let appShell: HTMLElement | null = null;
 
   const ensureAppShell = () => {
     if (!appShell || !app.contains(appShell)) {
+      if (appShell) {
+        const unsubscribe = (appShell as any).__unsubscribe as (() => void) | undefined;
+        unsubscribe?.();
+      }
       appShell = renderLayout();
       app.replaceChildren(appShell);
     }

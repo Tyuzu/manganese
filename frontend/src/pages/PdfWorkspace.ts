@@ -26,6 +26,8 @@ import {
   type ScannerPageItem,
 } from './pdf/types';
 import { createPdfExporter } from './pdf/export';
+import { notifyError, notifySuccess } from '../errorHandling';
+import { globalToast } from '../components/ui/notifications';
 import {
   createPdfQuickActions,
   createPdfStageHud,
@@ -83,26 +85,12 @@ export async function createPdfScannerPage(): Promise<HTMLElement> {
 
   function showToast(
     message: string,
-    variant: 'info' | 'success' = 'info',
+    variant: 'info' | 'success' | 'error' = 'info',
   ) {
     if (destroyed) return;
-    const toast = div(
-      {
-        className: `pdf-toast ${variant === 'success' ? 'is-success' : 'is-info'}`,
-      },
-      message,
-    );
-
-    toastContainer.append(toast);
-
-    requestAnimationFrame(() => {
-      toast.classList.add('is-visible');
-    });
-
-    window.setTimeout(() => {
-      toast.classList.remove('is-visible');
-      window.setTimeout(() => toast.remove(), 250);
-    }, 2600);
+    if (variant === 'success') notifySuccess(message);
+    else if (variant === 'error') notifyError(new Error(message), message);
+    else globalToast.show({ message, variant: 'info' });
   }
 
   function getActivePage() {

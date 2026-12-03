@@ -39,6 +39,9 @@ export async function saveSessionToIdb(session: SavedSession): Promise<void> {
     });
   } catch (error) {
     console.warn('Scan session persistence failed:', error);
+    window.dispatchEvent(new CustomEvent('app:persistence-recovery', {
+      detail: { key: 'OmniScanStudio/sessions', action: 'retry', error },
+    }));
   } finally {
     db?.close();
   }
@@ -59,6 +62,9 @@ export async function loadSessionFromIdb(): Promise<SavedSession | null> {
     });
   } catch (error) {
     console.warn('Unable to restore scan session:', error);
+    window.dispatchEvent(new CustomEvent('app:persistence-recovery', {
+      detail: { key: 'OmniScanStudio/sessions', action: 'reset', error },
+    }));
     return null;
   } finally {
     db?.close();

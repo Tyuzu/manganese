@@ -1,4 +1,5 @@
 import { appStore, authActions } from './appState';
+import { AppError, notifyError } from './errorHandling';
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL ?? '/api/v1').replace(/\/+$/, '');
 
@@ -62,8 +63,9 @@ export async function apiFetch<T = any>(endpoint: string, options: ApiOptions = 
   if (requiresAuth) {
     const state = appStore.getState();
     if (!state.isAuthenticated) {
+      const error = new AppError('Authentication required', { status: 401, code: 'AUTH_REQUIRED', source: 'api' });
       window.dispatchEvent(new CustomEvent('auth:unauthorized'));
-      throw new Error('Authentication required');
+      throw error;
     }
   }
 
@@ -80,19 +82,37 @@ export async function apiFetch<T = any>(endpoint: string, options: ApiOptions = 
     requestInit.body = body as BodyInit;
   }
 
-  const response = await fetch(`${API_BASE}${endpoint}`, requestInit);
+  let response: Response;
+  try {
+    response = await fetch(`${API_BASE}${endpoint}`, requestInit);
+  } catch (error) {
+    throw notifyError(
+      error instanceof Error
+        ? new AppError(error.message || 'Network request failed', { code: 'NETWORK_ERROR', source: 'api' })
+        : new AppError('Network request failed', { code: 'NETWORK_ERROR', source: 'api' }),
+      'Network request failed'
+    );
+  }
 
   if (response.status === 401) {
     authActions.logout();
+    const error = new AppError('Unauthorized', { status: 401, code: 'UNAUTHORIZED', source: 'api' });
     window.dispatchEvent(new CustomEvent('auth:unauthorized'));
-    throw new Error('Unauthorized');
+    throw notifyError(error, 'Unauthorized');
   }
 
   if (!response.ok) {
-    const errorData = (await readJsonResponse<{ error?: string; message?: string }>(response).catch(
-      () => ({}) as { error?: string; message?: string }
-    )) ?? {};
-    throw new Error(errorData.error || errorData.message || `HTTP error ${response.status}`);
+    const errorData =
+      (await readJsonResponse<{ error?: string; message?: string; code?: string; requestId?: string }>(response).catch(
+        () => ({}) as { error?: string; message?: string; code?: string; requestId?: string }
+      )) ?? {};
+    const error = new AppError(errorData.error || errorData.message || `HTTP error ${response.status}`, {
+      status: response.status,
+      code: errorData.code,
+      requestId: errorData.requestId,
+      source: 'api',
+    });
+    throw notifyError(error, `HTTP error ${response.status}`);
   }
 
   return (await readJsonResponse<T>(response)) as T;
