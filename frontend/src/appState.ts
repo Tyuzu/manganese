@@ -38,7 +38,7 @@ const normalizeMediaProcessingMode = (mode: unknown): MediaProcessingMode => {
 };
 
 export const normalizeAppState = (state: Partial<AppState> = {}): AppState => {
-  const handle = typeof state.handle === 'string' && state.handle.trim().length > 0 ? state.handle : null;
+  const handle = typeof state.handle === 'string' ? state.handle.trim() || null : null;
   const roles = normalizeRoles(state.roles);
 
   return {
