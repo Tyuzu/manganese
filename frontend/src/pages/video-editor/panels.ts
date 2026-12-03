@@ -103,6 +103,145 @@ export type VideoEditorPanelsDeps = {
   ) => HTMLElement;
 };
 
+type FilterPresetConfig = {
+  name: string;
+  icon: string;
+  values: Partial<VideoFilters>;
+};
+
+const FILTER_PRESETS: FilterPresetConfig[] = [
+  {
+    name: 'Normal',
+    icon: '✨',
+    values: {
+      exposure: 100,
+      brightness: 100,
+      contrast: 100,
+      saturate: 100,
+      temperature: 0,
+      tint: 0,
+      highlights: 100,
+      shadows: 100,
+      blur: 0,
+      sharpen: 0,
+      grayscale: 0,
+      sepia: 0,
+      vignette: 0,
+      filmGrain: 0,
+      fade: 0,
+    },
+  },
+  {
+    name: 'Cinematic',
+    icon: '🎬',
+    values: {
+      exposure: 105,
+      brightness: 90,
+      contrast: 130,
+      saturate: 115,
+      temperature: -10,
+      tint: 5,
+      highlights: 90,
+      shadows: 110,
+      blur: 0,
+      sharpen: 10,
+      grayscale: 0,
+      sepia: 0,
+      vignette: 20,
+      filmGrain: 15,
+      fade: 5,
+    },
+  },
+  {
+    name: 'Mono Noir',
+    icon: '🎞️',
+    values: {
+      exposure: 100,
+      brightness: 105,
+      contrast: 140,
+      saturate: 0,
+      temperature: 0,
+      tint: 0,
+      highlights: 100,
+      shadows: 90,
+      blur: 0,
+      sharpen: 15,
+      grayscale: 100,
+      sepia: 0,
+      vignette: 30,
+      filmGrain: 25,
+      fade: 10,
+    },
+  },
+  {
+    name: 'Warm Vintage',
+    icon: '🌅',
+    values: {
+      exposure: 100,
+      brightness: 105,
+      contrast: 105,
+      saturate: 120,
+      temperature: 25,
+      tint: 10,
+      highlights: 105,
+      shadows: 95,
+      blur: 0,
+      sharpen: 0,
+      grayscale: 0,
+      sepia: 25,
+      vignette: 25,
+      filmGrain: 20,
+      fade: 15,
+    },
+  },
+];
+
+const ASPECT_RATIOS: Array<{ label: string; value: VideoEditorState['aspectRatio'] }> = [
+  { label: '16:9 Widescreen', value: '16:9' },
+  { label: '9:16 Vertical / Reels', value: '9:16' },
+  { label: '1:1 Square', value: '1:1' },
+  { label: '4:5 Social Feed', value: '4:5' },
+];
+
+const PREVIEW_QUALITIES: Array<{ label: string; value: VideoEditorState['previewQuality'] }> = [
+  { label: 'Full 100%', value: '1' },
+  { label: 'Half 50%', value: '0.5' },
+  { label: 'Quarter 25%', value: '0.25' },
+];
+
+const MASK_TOOLS: Array<{ label: string; tool: MaskType }> = [
+  { label: 'Circle', tool: 'circle' },
+  { label: 'Rectangle', tool: 'rect' },
+  { label: 'Freehand', tool: 'freehand' },
+];
+
+const FONT_WEIGHTS = ['400', '500', '600', '700', '800', '900'];
+
+const CAPTION_BACKGROUNDS = [
+  'transparent',
+  'rgba(0,0,0,0.4)',
+  'rgba(0,0,0,0.6)',
+  'rgba(0,0,0,0.8)',
+  'rgba(255,255,255,0.6)',
+];
+
+function createEntityId(): number {
+  return Date.now() + Math.floor(Math.random() * 1000);
+}
+
+function pickFile(accept: string, onPick: (file: File) => void | Promise<void>) {
+  const picker = document.createElement('input');
+  picker.type = 'file';
+  picker.accept = accept;
+  picker.onchange = async () => {
+    const file = picker.files?.[0];
+    if (file) {
+      await onPick(file);
+    }
+  };
+  picker.click();
+}
+
 export function createVideoEditorPanels(deps: VideoEditorPanelsDeps) {
   const {
     toolContainer,
@@ -165,153 +304,106 @@ export function createVideoEditorPanels(deps: VideoEditorPanelsDeps) {
     createThumbnailPresetCard,
   } = deps;
 
+  function commit({ rerender = false } = {}) {
+    pushState();
+    if (rerender) {
+      renderToolControls();
+    }
+  }
+
+  function createFeedbackBanner(className = 'panel-feedback') {
+    const el = p({ className, role: 'status', 'aria-live': 'polite' });
+    const setMessage = (message: string, isError = false) => {
+      el.textContent = message;
+      el.classList.toggle('is-error', isError);
+    };
+    return { el, setMessage };
+  }
+
   function renderFiltersTab() {
     const presetGrid = div(
-      {
-        className: 'preset-grid',
-      },
-      createThumbnailPresetCard('Normal', { exposure: 100, brightness: 100, contrast: 100, saturate: 100, temperature: 0, tint: 0, highlights: 100, shadows: 100, blur: 0, sharpen: 0, grayscale: 0, sepia: 0, vignette: 0, filmGrain: 0, fade: 0 }, '✨'),
-      createThumbnailPresetCard('Cinematic', {
-        exposure: 105,
-        brightness: 90,
-        contrast: 130,
-        saturate: 115,
-        temperature: -10,
-        tint: 5,
-        highlights: 90,
-        shadows: 110,
-        blur: 0,
-        sharpen: 10,
-        grayscale: 0,
-        sepia: 0,
-        vignette: 20,
-        filmGrain: 15,
-        fade: 5,
-      }, '🎬'),
-      createThumbnailPresetCard('Mono Noir', {
-        exposure: 100,
-        brightness: 105,
-        contrast: 140,
-        saturate: 0,
-        temperature: 0,
-        tint: 0,
-        highlights: 100,
-        shadows: 90,
-        blur: 0,
-        sharpen: 15,
-        grayscale: 100,
-        sepia: 0,
-        vignette: 30,
-        filmGrain: 25,
-        fade: 10,
-      }, '🎞️'),
-      createThumbnailPresetCard('Warm Vintage', {
-        exposure: 100,
-        brightness: 105,
-        contrast: 105,
-        saturate: 120,
-        temperature: 25,
-        tint: 10,
-        highlights: 105,
-        shadows: 95,
-        blur: 0,
-        sharpen: 0,
-        grayscale: 0,
-        sepia: 25,
-        vignette: 25,
-        filmGrain: 20,
-        fade: 15,
-      }, '🌅'),
+      { className: 'preset-grid' },
+      ...FILTER_PRESETS.map((preset) =>
+        createThumbnailPresetCard(preset.name, preset.values, preset.icon),
+      ),
     );
+
+    const updateFilter = <K extends keyof VideoFilters>(
+      key: K,
+      value: VideoFilters[K],
+    ) => {
+      filters[key] = value;
+      applyVideoFilters();
+    };
 
     toolContainer.append(
       p({ className: 'section-title' }, 'One-Click Filter Presets'),
       presetGrid,
       p({ className: 'section-title mt-lg' }, 'Basic Adjustments'),
-      createSliderControl('Exposure', filters.exposure, 0, 200, (value) => {
-        filters.exposure = value;
-        applyVideoFilters();
-      }),
-      createSliderControl('Brightness', filters.brightness, 0, 200, (value) => {
-        filters.brightness = value;
-        applyVideoFilters();
-      }),
-      createSliderControl('Contrast', filters.contrast, 0, 200, (value) => {
-        filters.contrast = value;
-        applyVideoFilters();
-      }),
-      createSliderControl('Saturation', filters.saturate, 0, 200, (value) => {
-        filters.saturate = value;
-        applyVideoFilters();
-      }),
-      createSliderControl('Temperature', filters.temperature, -50, 50, (value) => {
-        filters.temperature = value;
-        applyVideoFilters();
-      }),
-      createSliderControl('Tint', filters.tint, -50, 50, (value) => {
-        filters.tint = value;
-        applyVideoFilters();
-      }),
-      createSliderControl('Highlights', filters.highlights, 0, 200, (value) => {
-        filters.highlights = value;
-        applyVideoFilters();
-      }),
-      createSliderControl('Shadows', filters.shadows, 0, 200, (value) => {
-        filters.shadows = value;
-        applyVideoFilters();
-      }),
+      createSliderControl('Exposure', filters.exposure, 0, 200, (v) =>
+        updateFilter('exposure', v),
+      ),
+      createSliderControl('Brightness', filters.brightness, 0, 200, (v) =>
+        updateFilter('brightness', v),
+      ),
+      createSliderControl('Contrast', filters.contrast, 0, 200, (v) =>
+        updateFilter('contrast', v),
+      ),
+      createSliderControl('Saturation', filters.saturate, 0, 200, (v) =>
+        updateFilter('saturate', v),
+      ),
+      createSliderControl('Temperature', filters.temperature, -50, 50, (v) =>
+        updateFilter('temperature', v),
+      ),
+      createSliderControl('Tint', filters.tint, -50, 50, (v) =>
+        updateFilter('tint', v),
+      ),
+      createSliderControl('Highlights', filters.highlights, 0, 200, (v) =>
+        updateFilter('highlights', v),
+      ),
+      createSliderControl('Shadows', filters.shadows, 0, 200, (v) =>
+        updateFilter('shadows', v),
+      ),
       p({ className: 'section-title mt-lg' }, 'Creative Effects'),
-      createSliderControl('Blur (px)', filters.blur, 0, 20, (value) => {
-        filters.blur = value;
-        applyVideoFilters();
-      }),
-      createSliderControl('Sharpen', filters.sharpen, 0, 100, (value) => {
-        filters.sharpen = value;
-        applyVideoFilters();
-      }),
-      createSliderControl('Grayscale (%)', filters.grayscale, 0, 100, (value) => {
-        filters.grayscale = value;
-        applyVideoFilters();
-      }),
-      createSliderControl('Sepia (%)', filters.sepia, 0, 100, (value) => {
-        filters.sepia = value;
-        applyVideoFilters();
-      }),
-      createSliderControl('Vignette', filters.vignette, 0, 100, (value) => {
-        filters.vignette = value;
-        applyVideoFilters();
-      }),
-      createSliderControl('Film Grain', filters.filmGrain, 0, 100, (value) => {
-        filters.filmGrain = value;
-        applyVideoFilters();
-      }),
-      createSliderControl('Fade', filters.fade, 0, 100, (value) => {
-        filters.fade = value;
-        applyVideoFilters();
-      }),
-      p({ className: 'helper-text' }, 'Some creative effects are stored as settings but need dedicated shader or canvas implementations for accurate rendering.'),
+      createSliderControl('Blur (px)', filters.blur, 0, 20, (v) =>
+        updateFilter('blur', v),
+      ),
+      createSliderControl('Sharpen', filters.sharpen, 0, 100, (v) =>
+        updateFilter('sharpen', v),
+      ),
+      createSliderControl('Grayscale (%)', filters.grayscale, 0, 100, (v) =>
+        updateFilter('grayscale', v),
+      ),
+      createSliderControl('Sepia (%)', filters.sepia, 0, 100, (v) =>
+        updateFilter('sepia', v),
+      ),
+      createSliderControl('Vignette', filters.vignette, 0, 100, (v) =>
+        updateFilter('vignette', v),
+      ),
+      createSliderControl('Film Grain', filters.filmGrain, 0, 100, (v) =>
+        updateFilter('filmGrain', v),
+      ),
+      createSliderControl('Fade', filters.fade, 0, 100, (v) =>
+        updateFilter('fade', v),
+      ),
+      p(
+        { className: 'helper-text' },
+        'Some creative effects are stored as settings but need dedicated shader or canvas implementations for accurate rendering.',
+      ),
     );
   }
 
   function renderTransformTab() {
+    const lutFeedback = createFeedbackBanner('lut-feedback helper-text');
+
     const ratioGrid = div(
       { className: 'transform-grid' },
-      createPresetButton('16:9 Widescreen', () => {
-        setAspectRatio('16:9');
-        pushState();
-      }),
-      createPresetButton('9:16 Vertical / Reels', () => {
-        setAspectRatio('9:16');
-        pushState();
-      }),
-      createPresetButton('1:1 Square', () => {
-        setAspectRatio('1:1');
-        pushState();
-      }),
-      createPresetButton('4:5 Social Feed', () => {
-        setAspectRatio('4:5');
-        pushState();
-      }),
+      ...ASPECT_RATIOS.map((item) =>
+        createPresetButton(item.label, () => {
+          setAspectRatio(item.value);
+          commit();
+        }),
+      ),
     );
 
     const transformGrid = div(
@@ -319,52 +411,55 @@ export function createVideoEditorPanels(deps: VideoEditorPanelsDeps) {
       createPresetButton('Rotate 90°', () => {
         setRotation((rotation + 90) % 360);
         updateTransforms();
-        pushState();
+        commit();
       }),
       createPresetButton('Flip Horizontal', () => {
         setFlipH(!flipH);
         updateTransforms();
-        pushState();
+        commit();
       }),
       createPresetButton('Flip Vertical', () => {
         setFlipV(!flipV);
         updateTransforms();
-        pushState();
+        commit();
       }),
       createPresetButton('Reset Transforms', () => {
         setRotation(0);
         setFlipH(false);
         setFlipV(false);
         updateTransforms();
-        pushState();
+        commit();
       }),
     );
 
     const maskToolGrid = div(
       { className: 'mask-tool-grid' },
-      createPresetButton('Circle', () => setActiveMaskTool('circle')),
-      createPresetButton('Rectangle', () => setActiveMaskTool('rect')),
-      createPresetButton('Freehand', () => setActiveMaskTool('freehand')),
+      ...MASK_TOOLS.map((item) =>
+        createPresetButton(item.label, () => {
+          setActiveMaskTool(item.tool);
+          commit({ rerender: true });
+        }),
+      ),
     );
 
     const lutUploadButton = createPresetButton('Import .cube LUT', () => {
-      const filePicker = document.createElement('input');
-      filePicker.type = 'file';
-      filePicker.accept = '.cube,text/plain';
-      filePicker.onchange = async () => {
-        const file = filePicker.files?.[0];
-        if (!file) return;
+      pickFile('.cube,text/plain', async (file) => {
         const parsed = parseCubeLut(await file.text());
         if (!parsed) {
-          alert('Could not parse a valid 3D LUT. Check the .cube file size and RGB data.');
+          lutFeedback.setMessage(
+            'Could not parse a valid 3D LUT. Check the .cube file size and RGB data.',
+            true,
+          );
           return;
         }
         setCubeLut(parsed);
-        pushState();
-        renderToolControls();
-      };
-      filePicker.click();
+        commit({ rerender: true });
+      });
     });
+
+    const lutStatus = cubeLut
+      ? div({ className: 'helper-text-light' }, `Loaded LUT: ${cubeLut.size}³`)
+      : div({ className: 'helper-text' }, 'No LUT loaded');
 
     toolContainer.append(
       p({ className: 'section-title' }, 'Aspect Ratio Presets'),
@@ -372,12 +467,16 @@ export function createVideoEditorPanels(deps: VideoEditorPanelsDeps) {
       p({ className: 'section-title mt-lg' }, 'Rotation & Mirroring'),
       transformGrid,
       p({ className: 'section-title mt-lg' }, 'Shape Masks'),
+      p(
+        { className: 'helper-text' },
+        `Selected shape: ${activeMaskTool}`,
+      ),
       maskToolGrid,
-      div({ className: 'button-pair-grid' },
+      div(
+        { className: 'button-pair-grid' },
         createPresetButton('Add Mask', () => {
-          const maskId = Date.now() + Math.floor(Math.random() * 1000);
           const newMask: MaskItem = {
-            id: maskId,
+            id: createEntityId(),
             type: activeMaskTool,
             x: 50,
             y: 50,
@@ -388,129 +487,124 @@ export function createVideoEditorPanels(deps: VideoEditorPanelsDeps) {
             opacity: 0.45,
             blur: 0,
             color: '#a78bfa',
-            points: [{ x: 25, y: 20 }, { x: 72, y: 20 }, { x: 72, y: 72 }, { x: 25, y: 72 }],
+            points: [
+              { x: 25, y: 20 },
+              { x: 72, y: 20 },
+              { x: 72, y: 72 },
+              { x: 25, y: 72 },
+            ],
           };
           setMasks([...masks, newMask]);
           setPendingMask(null);
           applyMaskOverlay();
-          pushState();
+          commit();
         }),
         createPresetButton('Clear Masks', () => {
           setMasks([]);
           setPendingMask(null);
           applyMaskOverlay();
-          pushState();
+          commit();
         }),
       ),
       p({ className: 'section-title mt-lg' }, '3D LUT Grade'),
       lutUploadButton,
-      cubeLut ? div({ className: 'helper-text-light' }, `Loaded LUT: ${cubeLut.size}³`) : div({ className: 'helper-text' }, 'No LUT loaded'),
+      lutStatus,
+      lutFeedback.el,
       p({ className: 'section-title mt-lg' }, 'Preview Quality'),
-      div({ className: 'quality-grid' },
-        createPresetButton('Full 100%', () => {
-          setPreviewQuality('1');
-          pushState();
-        }),
-        createPresetButton('Half 50%', () => {
-          setPreviewQuality('0.5');
-          pushState();
-        }),
-        createPresetButton('Quarter 25%', () => {
-          setPreviewQuality('0.25');
-          pushState();
-        }),
+      div(
+        { className: 'quality-grid' },
+        ...PREVIEW_QUALITIES.map((item) =>
+          createPresetButton(item.label, () => {
+            setPreviewQuality(item.value);
+            commit();
+          }),
+        ),
       ),
-      p({ className: 'helper-text' }, 'LUTs and preview quality are saved in the project. Actual LUT color processing and reduced-resolution decoding need a dedicated preview renderer.'),
+      p(
+        { className: 'helper-text' },
+        'LUTs and preview quality are saved in the project. Actual LUT color processing and reduced-resolution decoding need a dedicated preview renderer.',
+      ),
     );
   }
 
   function renderAudioTab() {
+    const applyMasterVolume = (nextVolume: number, { rerender = false } = {}) => {
+      const clamped = Math.max(0, Math.min(1, nextVolume));
+      setVolume(clamped);
+      videoElement.volume = clamped;
+      volumeSlider.value = String(clamped);
+      if (rerender) {
+        commit({ rerender: true });
+      }
+    };
+
     const addAudioTrack = () => {
-      const input = document.createElement('input');
-      input.type = 'file';
-      input.accept = 'audio/*,video/*';
-      input.onchange = async () => {
-        const file = input.files?.[0];
-        if (!file) return;
+      pickFile('audio/*,video/*', async (file) => {
         const dataUrl = await fileToDataUrl(file);
-        setAudioTracks([
-          ...audioTracks,
-          {
-            id: Date.now() + Math.floor(Math.random() * 1000),
-            label: file.name.replace(/\.[^.]+$/, ''),
-            fileName: file.name,
-            dataUrl,
-            volume: 1,
-            trimStart: 0,
-            trimEnd: duration || 0,
-            enabled: true,
-          },
-        ]);
-        pushState();
-        renderToolControls();
-      };
-      input.click();
+        const nextTrack: AudioTrack = {
+          id: createEntityId(),
+          label: file.name.replace(/\.[^.]+$/, ''),
+          fileName: file.name,
+          dataUrl,
+          volume: 1,
+          trimStart: 0,
+          trimEnd: duration || 0,
+          enabled: true,
+        };
+        setAudioTracks([...audioTracks, nextTrack]);
+        commit({ rerender: true });
+      });
     };
 
     const trackList = div(
-      {
-        className: 'audio-track-list',
-      },
-      ...audioTracks.map((track) => div(
-        {
-          className: 'audio-track-card',
-        },
+      { className: 'audio-track-list' },
+      ...audioTracks.map((track) =>
         div(
-          {
-            className: 'audio-track-header',
-          },
-          span({ className: 'audio-track-label' }, track.label),
-          button(
-            {
-              type: 'button',
-              className: 'remove-track-btn',
-              onclick: () => {
-                setAudioTracks(audioTracks.filter((item) => item.id !== track.id));
-                pushState();
-                renderToolControls();
+          { className: 'audio-track-card' },
+          div(
+            { className: 'audio-track-header' },
+            span({ className: 'audio-track-label' }, track.label),
+            button(
+              {
+                type: 'button',
+                className: 'remove-track-btn',
+                onclick: () => {
+                  setAudioTracks(audioTracks.filter((item) => item.id !== track.id));
+                  commit({ rerender: true });
+                },
               },
-            },
-            'Remove',
+              'Remove',
+            ),
           ),
+          createSliderControl('Level (%)', track.volume * 100, 0, 200, (value) => {
+            const clampedLevel = Math.max(0, Math.min(2, value / 100));
+            setAudioTracks(
+              audioTracks.map((item) =>
+                item.id === track.id ? { ...item, volume: clampedLevel } : item,
+              ),
+            );
+            commit();
+          }),
         ),
-        createSliderControl('Level (%)', track.volume * 100, 0, 200, (value) => {
-          const nextTrack = audioTracks.find((item) => item.id === track.id);
-          if (!nextTrack) return;
-          nextTrack.volume = Math.max(0, Math.min(2, value / 100));
-          pushState();
-        }),
-      )),
+      ),
     );
 
     toolContainer.append(
       p({ className: 'section-title' }, 'Master Audio Controls'),
-      createSliderControl('Volume (%)', volume * 100, 0, 100, (value) => {
-        setVolume(value / 100);
-        videoElement.volume = value / 100;
-        volumeSlider.value = String(value / 100);
-      }),
-      div({ className: 'button-pair-grid' },
-        createPresetButton('Mute Audio', () => {
-          setVolume(0);
-          videoElement.volume = 0;
-          volumeSlider.value = '0';
-          pushState();
-          renderToolControls();
-        }),
-        createPresetButton('Full Volume', () => {
-          setVolume(1);
-          videoElement.volume = 1;
-          volumeSlider.value = '1';
-          pushState();
-          renderToolControls();
-        }),
+      createSliderControl('Volume (%)', volume * 100, 0, 100, (value) =>
+        applyMasterVolume(value / 100),
       ),
-      div({ className: 'audio-layers-section' },
+      div(
+        { className: 'button-pair-grid' },
+        createPresetButton('Mute Audio', () =>
+          applyMasterVolume(0, { rerender: true }),
+        ),
+        createPresetButton('Full Volume', () =>
+          applyMasterVolume(1, { rerender: true }),
+        ),
+      ),
+      div(
+        { className: 'audio-layers-section' },
         p({ className: 'section-title' }, 'Audio Layers'),
         createPresetButton('Add Audio Track', addAudioTrack),
         audioTracks.length ? trackList : null,
@@ -519,26 +613,27 @@ export function createVideoEditorPanels(deps: VideoEditorPanelsDeps) {
   }
 
   function renderCaptionsTab() {
-    const captionTrackOptions = captionTracks.map((track) => track.label);
-    const selectedCaptionTrack =
-      captionTracks.find((track) => track.id === activeCaptionTrackId) ?? captionTracks[0] ?? null;
+    const captionFeedback = createFeedbackBanner('caption-feedback helper-text');
 
-    if (!selectedCaptionTrack) {
-      setCaptionTracks([
+    let currentTracks = captionTracks;
+    if (currentTracks.length === 0) {
+      currentTracks = [
         {
-          id: Date.now() + Math.floor(Math.random() * 1000),
+          id: createEntityId(),
           label: 'Primary Captions',
           color: '#a78bfa',
           enabled: true,
           segments: cloneCaptionSegments(captionSegments),
         },
-      ]);
+      ];
+      setCaptionTracks(currentTracks);
     }
 
     const activeTrack =
-      captionTracks.find((track) => track.id === activeCaptionTrackId) ?? captionTracks[0];
+      currentTracks.find((track) => track.id === activeCaptionTrackId) ??
+      currentTracks[0];
 
-    if (activeTrack) {
+    if (activeTrack && activeTrack.id !== activeCaptionTrackId) {
       setActiveCaptionTrackId(activeTrack.id);
       setCaptionSegments(cloneCaptionSegments(activeTrack.segments));
     }
@@ -554,33 +649,35 @@ export function createVideoEditorPanels(deps: VideoEditorPanelsDeps) {
       },
       onchange: () => {
         syncCurrentCaptionTrack();
-        pushState();
+        commit();
       },
     });
 
-    const weightDropdown = createSelectDropdown(['400', '500', '600', '700', '800', '900'], captionWeight, (value) => {
-      setCaptionWeight(value);
-      updateCaptions();
-      pushState();
-    });
+    const weightDropdown = createSelectDropdown(
+      FONT_WEIGHTS,
+      captionWeight,
+      (value) => {
+        setCaptionWeight(value);
+        updateCaptions();
+        commit();
+      },
+    );
 
-    const backgroundDropdown = createSelectDropdown([
-      'transparent',
-      'rgba(0,0,0,0.4)',
-      'rgba(0,0,0,0.6)',
-      'rgba(0,0,0,0.8)',
-      'rgba(255,255,255,0.6)',
-    ], captionBg, (value) => {
-      setCaptionBg(value);
-      updateCaptions();
-      pushState();
-    });
+    const backgroundDropdown = createSelectDropdown(
+      CAPTION_BACKGROUNDS,
+      captionBg,
+      (value) => {
+        setCaptionBg(value);
+        updateCaptions();
+        commit();
+      },
+    );
 
     const trackDropdown = createSelectDropdown(
-      captionTrackOptions.length ? captionTrackOptions : ['Primary Captions'],
+      currentTracks.map((track) => track.label),
       activeTrack?.label ?? 'Primary Captions',
       (value) => {
-        const chosenTrack = captionTracks.find((track) => track.label === value);
+        const chosenTrack = currentTracks.find((track) => track.label === value);
         if (!chosenTrack) return;
         setActiveCaptionTrackId(chosenTrack.id);
         setCaptionSegments(cloneCaptionSegments(chosenTrack.segments));
@@ -592,51 +689,57 @@ export function createVideoEditorPanels(deps: VideoEditorPanelsDeps) {
 
     toolContainer.append(
       p({ className: 'section-title' }, 'Timed Subtitles & Overlay Text'),
-      div({ className: 'caption-container' },
-        div({ className: 'caption-field-group' },
+      div(
+        { className: 'caption-container' },
+        div(
+          { className: 'caption-field-group' },
           label({ className: 'caption-label' }, 'Active Caption Track'),
           trackDropdown,
         ),
-        div({ className: 'button-pair-grid' },
+        div(
+          { className: 'button-pair-grid' },
           createPresetButton('New Track', () => {
-            const nextId = Date.now() + Math.floor(Math.random() * 1000);
+            const nextId = createEntityId();
             const newTrack: CaptionTrack = {
               id: nextId,
-              label: `Captions ${captionTracks.length + 1}`,
+              label: `Captions ${currentTracks.length + 1}`,
               color: '#c084fc',
               enabled: true,
               segments: [],
             };
-            setCaptionTracks([...captionTracks, newTrack]);
+            setCaptionTracks([...currentTracks, newTrack]);
             setActiveCaptionTrackId(nextId);
             setCaptionSegments([]);
             setCaptionText('');
             updateCaptions();
-            pushState();
-            renderToolControls();
+            commit({ rerender: true });
           }),
           createPresetButton('Remove Track', () => {
-            if (captionTracks.length <= 1) {
+            if (currentTracks.length <= 1) {
+              const cleared = currentTracks.map((track) => ({
+                ...track,
+                segments: [],
+              }));
+              setCaptionTracks(cleared);
               setCaptionSegments([]);
               setCaptionText('');
-              const current = captionTracks[0];
-              if (current) current.segments = [];
               updateCaptions();
-              pushState();
-              renderToolControls();
+              commit({ rerender: true });
               return;
             }
-            const nextTracks = captionTracks.filter((track) => track.id !== activeCaptionTrackId);
+            const nextTracks = currentTracks.filter(
+              (track) => track.id !== activeTrack.id,
+            );
             setCaptionTracks(nextTracks);
             setActiveCaptionTrackId(nextTracks[0].id);
             setCaptionSegments(cloneCaptionSegments(nextTracks[0].segments));
             setCaptionText(nextTracks[0].segments[0]?.text ?? '');
             updateCaptions();
-            pushState();
-            renderToolControls();
+            commit({ rerender: true });
           }),
         ),
-        div({},
+        div(
+          {},
           label({ className: 'caption-label' }, 'Caption Content'),
           textInput,
         ),
@@ -644,75 +747,83 @@ export function createVideoEditorPanels(deps: VideoEditorPanelsDeps) {
           setCaptionSize(value);
           updateCaptions();
         }),
-        div({ className: 'caption-field-group' },
+        div(
+          { className: 'caption-field-group' },
           label({ className: 'caption-label' }, 'Font Weight'),
           weightDropdown,
         ),
-        div({ className: 'caption-field-group' },
+        div(
+          { className: 'caption-field-group' },
           label({ className: 'caption-label' }, 'Caption Background'),
           backgroundDropdown,
         ),
-        div({ className: 'button-pair-grid' },
+        div(
+          { className: 'button-pair-grid' },
           createPresetButton('Toggle Shadow', () => {
             setCaptionShadow(!captionShadow);
             updateCaptions();
-            pushState();
+            commit();
           }),
           createPresetButton('Center Position', () => {
             setCaptionX(50);
             setCaptionY(85);
             updateCaptions();
-            pushState();
+            commit();
           }),
         ),
-        div({ className: 'button-pair-grid' },
+        div(
+          { className: 'button-pair-grid' },
           createPresetButton('Add Timed Cue', () => {
             const start = Math.max(0, currentTime);
             const end = Math.min(duration || start + 3, start + 3);
             if (end <= start) {
-              alert('Move the playhead earlier to create a timed cue.');
+              captionFeedback.setMessage(
+                'Move the playhead earlier to create a timed cue.',
+                true,
+              );
               return;
             }
             const track = ensureCaptionTrack();
+            const nextId =
+              Math.max(0, ...track.segments.map((segment) => segment.id)) + 1;
             const cue: TimedCaption = {
-              id: Math.max(0, ...track.segments.map((segment) => segment.id)) + 1,
+              id: nextId,
               start,
               end,
               text: captionText || 'New caption',
               style: getCurrentCaptionStyle(),
             };
-            track.segments.push(cue);
-            track.segments.sort((a, b) => a.start - b.start);
-            setCaptionSegments(cloneCaptionSegments(track.segments));
+            const nextSegments = [...track.segments, cue].sort(
+              (a, b) => a.start - b.start,
+            );
+            track.segments = nextSegments;
+            setCaptionSegments(cloneCaptionSegments(nextSegments));
+            captionFeedback.setMessage(
+              `Added cue (${start.toFixed(1)}s – ${end.toFixed(1)}s)`,
+            );
             updateCaptions();
-            pushState();
-            renderToolControls();
+            commit({ rerender: true });
           }),
           createPresetButton('Clear Cues', () => {
             const track = ensureCaptionTrack();
             track.segments = [];
             setCaptionSegments([]);
             setCaptionText('');
+            captionFeedback.setMessage('Cleared all cues on this track');
             updateCaptions();
-            pushState();
-            renderToolControls();
+            commit({ rerender: true });
           }),
         ),
-        div({ className: 'button-pair-grid' },
+        div(
+          { className: 'button-pair-grid' },
           createPresetButton('Import SRT/VTT', () => {
-            const filePicker = document.createElement('input');
-            filePicker.type = 'file';
-            filePicker.accept = '.srt,.vtt,text/plain';
-            filePicker.onchange = async () => {
-              const file = filePicker.files?.[0];
-              if (file) {
-                await importSubtitleFile(file);
-              }
-            };
-            filePicker.click();
+            pickFile('.srt,.vtt,text/plain', async (file) => {
+              await importSubtitleFile(file);
+            });
           }),
           createPresetButton('Export .SRT', exportSubtitleFile),
         ),
+        captionFeedback.el,
       ),
     );
   }

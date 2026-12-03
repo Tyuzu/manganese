@@ -14,29 +14,33 @@ func NewRouter(cfg config.Config) stdhttp.Handler {
 	router := httprouter.New()
 
 	router.GET("/api/v1/health", Health)
+	router.POST("/api/v1/login", Login(cfg))
+	router.POST("/api/v1/logout", Logout(cfg))
+
+	auth := Auth(cfg)
 
 	// Unified Media Operations
-	router.POST("/api/v1/media/process", ProcessMedia)
+	router.POST("/api/v1/media/process", auth(ProcessMedia))
 
 	// Image, Scan, PDF Endpoints
-	router.POST("/api/v1/image/process", handlers.HandleImageProcess)
-	router.POST("/api/v1/scan/process", handlers.HandleScanProcess)
-	router.POST("/api/v1/pdf/process", handlers.HandlePDFProcess)
+	router.POST("/api/v1/image/process", auth(handlers.HandleImageProcess))
+	router.POST("/api/v1/scan/process", auth(handlers.HandleScanProcess))
+	router.POST("/api/v1/pdf/process", auth(handlers.HandlePDFProcess))
 
 	// Video Endpoints (supporting both /api/video and /api/v1/video prefixes)
-	router.POST("/api/v1/video/process", handlers.HandleVideoProcess)
-	router.POST("/api/video/process", handlers.HandleVideoProcess)
+	router.POST("/api/v1/video/process", auth(handlers.HandleVideoProcess))
+	router.POST("/api/video/process", auth(handlers.HandleVideoProcess))
 
-	router.POST("/api/v1/video/export", handlers.HandleVideoExport)
-	router.POST("/api/video/export", handlers.HandleVideoExport)
+	router.POST("/api/v1/video/export", auth(handlers.HandleVideoExport))
+	router.POST("/api/video/export", auth(handlers.HandleVideoExport))
 
-	router.GET("/api/v1/video/export/status", handlers.HandleVideoExportStatus)
-	router.GET("/api/video/export/status", handlers.HandleVideoExportStatus)
-	router.GET("/api/v1/video/status", handlers.HandleVideoExportStatus)
-	router.GET("/api/video/status", handlers.HandleVideoExportStatus)
+	router.GET("/api/v1/video/export/status", auth(handlers.HandleVideoExportStatus))
+	router.GET("/api/video/export/status", auth(handlers.HandleVideoExportStatus))
+	router.GET("/api/v1/video/status", auth(handlers.HandleVideoExportStatus))
+	router.GET("/api/video/status", auth(handlers.HandleVideoExportStatus))
 
-	router.GET("/api/v1/video/download", handlers.HandleVideoDownload)
-	router.GET("/api/video/download", handlers.HandleVideoDownload)
+	router.GET("/api/v1/video/download", auth(handlers.HandleVideoDownload))
+	router.GET("/api/video/download", auth(handlers.HandleVideoDownload))
 
-	return CORS(RateLimit(router))
+	return CORS(cfg.AllowedOrigins, RateLimit(router))
 }

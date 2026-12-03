@@ -61,13 +61,9 @@ export async function apiFetch<T = any>(endpoint: string, options: ApiOptions = 
 
   if (requiresAuth) {
     const state = appStore.getState();
-    const token = state.token;
-
-    if (token) {
-      headers['Authorization'] = `Bearer ${token}`;
-    } else {
+    if (!state.isAuthenticated) {
       window.dispatchEvent(new CustomEvent('auth:unauthorized'));
-      throw new Error('Authentication token missing');
+      throw new Error('Authentication required');
     }
   }
 
@@ -75,6 +71,7 @@ export async function apiFetch<T = any>(endpoint: string, options: ApiOptions = 
     ...customOptions,
     method: method.toUpperCase(),
     headers,
+    credentials: 'include',
   };
 
   if (body !== undefined && body !== null && !(body instanceof FormData) && !(typeof body === 'string')) {

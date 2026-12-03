@@ -11,7 +11,7 @@ export interface DolomiteBootstrapOptions {
 export interface DolomiteAppInstance {
   router: ReturnType<typeof setupRouter>;
   navigate: (path: string) => void;
-  login: (token: string, handle: string, roles?: string[]) => void;
+  login: (handle: string, roles?: string[]) => void;
   logout: () => void;
   isAuthenticated: () => boolean;
   mount: (target?: HTMLElement | string | null) => HTMLElement;
@@ -74,8 +74,8 @@ export function bootstrapDolomite(options: DolomiteBootstrapOptions = {}): Dolom
   const api: DolomiteAppInstance = {
     router,
     navigate: (path: string) => router.navigate(path),
-    login: (token: string, handle: string, roles: string[] = []) => {
-      authActions.login(token, handle, roles);
+    login: (handle: string, roles: string[] = []) => {
+      authActions.login(handle, roles);
       const redirect = new URL(window.location.href).searchParams.get('redirect');
       if (redirect) {
         router.navigate(decodeURIComponent(redirect));
@@ -89,7 +89,7 @@ export function bootstrapDolomite(options: DolomiteBootstrapOptions = {}): Dolom
     },
     isAuthenticated: () => {
       const state = appStore.getState();
-      return Boolean(state.token || state.isAuthenticated);
+      return state.isAuthenticated;
     },
     mount: (target) => ensureAppRoot(mountId, target),
   };

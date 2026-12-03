@@ -9,7 +9,6 @@ export interface RouteStateMap {
 }
 
 export interface AppState {
-  token: string | null;
   handle: string | null;
   roles: string[];
   theme: AppTheme;
@@ -39,19 +38,16 @@ const normalizeMediaProcessingMode = (mode: unknown): MediaProcessingMode => {
 };
 
 export const normalizeAppState = (state: Partial<AppState> = {}): AppState => {
-  const token = typeof state.token === 'string' && state.token.length > 0 ? state.token : null;
   const handle = typeof state.handle === 'string' && state.handle.trim().length > 0 ? state.handle : null;
   const roles = normalizeRoles(state.roles);
-  const isAuthenticated = Boolean(token || state.isAuthenticated);
 
   return {
-    token,
     handle,
     roles,
     theme: normalizeTheme(state.theme),
     editorTheme: normalizeEditorTheme(state.editorTheme),
     mediaProcessingMode: normalizeMediaProcessingMode(state.mediaProcessingMode),
-    isAuthenticated,
+    isAuthenticated: Boolean(state.isAuthenticated),
     routeState:
       state.routeState && typeof state.routeState === 'object' && !Array.isArray(state.routeState)
         ? (state.routeState as RouteStateMap)
@@ -60,7 +56,6 @@ export const normalizeAppState = (state: Partial<AppState> = {}): AppState => {
 };
 
 export const DEFAULT_APP_STATE: AppState = normalizeAppState({
-  token: null,
   handle: null,
   roles: [],
   theme: 'dark',
@@ -71,7 +66,7 @@ export const DEFAULT_APP_STATE: AppState = normalizeAppState({
 });
 
 export const authSelectors = {
-  isAuthenticated: (state: AppState) => Boolean(state.token || state.isAuthenticated),
+  isAuthenticated: (state: AppState) => Boolean(state.isAuthenticated),
   hasRole: (state: AppState, role: string) => state.roles.includes(role),
   hasAnyRole: (state: AppState, roles: string[]) => roles.some((role) => state.roles.includes(role)),
   getHandle: (state: AppState) => state.handle,
@@ -91,23 +86,21 @@ const baseStore = createStore<AppState>(DEFAULT_APP_STATE);
 
 export const appStore = withPersistence(baseStore, {
   key: 'my_spa_app_state',
-  version: 6,
+  version: 7,
   debounceMs: 0,
   migrations: {
-    6: (oldState: any) =>
+    7: (oldState: any) =>
       normalizeAppState({
-        token: oldState?.token ?? null,
         handle: oldState?.handle ?? null,
-        roles: Array.isArray(oldState?.roles) ? oldState.roles : oldState?.token ? ['user'] : [],
+        roles: Array.isArray(oldState?.roles) ? oldState.roles : [],
         theme: normalizeTheme(oldState?.theme),
         editorTheme: normalizeEditorTheme(oldState?.editorTheme),
         mediaProcessingMode: normalizeMediaProcessingMode(oldState?.mediaProcessingMode),
-        isAuthenticated: Boolean(oldState?.token || oldState?.isAuthenticated),
+        isAuthenticated: false,
         routeState: oldState?.routeState ?? {},
       }),
   },
   pick: (state) => ({
-    token: state.token,
     handle: state.handle,
     roles: state.roles,
     theme: state.theme,
@@ -159,11 +152,10 @@ export const mediaModeActions = {
 };
 
 export const authActions = {
-  login: (token: string, handle: string, roles: string[]) => {
+  login: (handle: string, roles: string[]) => {
     appStore.setState((currentState) =>
       normalizeAppState({
         ...currentState,
-        token,
         handle,
         roles,
         isAuthenticated: true,
@@ -174,10 +166,9 @@ export const authActions = {
     appStore.setState((currentState) =>
       normalizeAppState({
         ...currentState,
-        token: 'guest',
-        handle: 'Guest',
-        roles: ['user'],
-        isAuthenticated: true,
+        handle: null,
+        roles: [],
+        isAuthenticated: false,
       })
     );
   },
@@ -185,7 +176,6 @@ export const authActions = {
     appStore.setState((currentState) =>
       normalizeAppState({
         ...currentState,
-        token: null,
         handle: null,
         roles: [],
         isAuthenticated: false,

@@ -1,4 +1,3 @@
-
 import "../../../css/header.css";
 
 import {
@@ -6,7 +5,6 @@ import {
   div,
   h1,
   header,
-  p,
   span,
 } from "../ui/dom";
 
@@ -21,6 +19,7 @@ import {
 } from "../../config/config";
 
 import { createNavElement } from "./NavBar";
+import { apiFetch } from "../../api";
 
 function formatThemeName(theme: string): string {
   return theme
@@ -92,7 +91,7 @@ function createThemeSelector(): HTMLElement {
 export function createHeaderActions(): HTMLElement {
   const state = appStore.getState();
 
-  const isLoggedIn = Boolean(state.token);
+  const isLoggedIn = state.isAuthenticated;
   const userName = isLoggedIn
     ? state.handle || "Creator"
     : "Guest";
@@ -117,8 +116,10 @@ export function createHeaderActions(): HTMLElement {
       className: "header-action-btn",
       onClick: () => {
         if (isLoggedIn) {
-          authActions.logout();
-          router.navigate("/login");
+          void apiFetch('/logout', { method: 'POST' }).finally(() => {
+            authActions.logout();
+            router.navigate("/login");
+          });
           return;
         }
 
@@ -148,7 +149,6 @@ export function createAppHeader(): HTMLElement {
     div(
       { className: "brand-copy" },
       h1({}, "PixelForge Studio"),
-      p({}, "Microsoft Fluent UI Creative Workspace")
     )
   );
 

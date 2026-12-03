@@ -13,14 +13,13 @@ export function createLoginPage(): HTMLElement {
   const usernameInput = input({
     type: 'text',
     required: true,
-    value: 'admin',
+    placeholder: 'Username',
     className: 'fluent-input'
   });
 
   const passwordInput = input({
     type: 'password',
     required: true,
-    value: 'secret',
     className: 'fluent-input'
   });
 
@@ -38,13 +37,13 @@ export function createLoginPage(): HTMLElement {
         const username = (usernameInput as HTMLInputElement).value;
         const password = (passwordInput as HTMLInputElement).value;
 
-        const res = await apiFetch<{ token: string }>('/login', {
+        const res = await apiFetch<{ handle: string; roles: string[] }>('/login', {
           method: 'POST',
           body: JSON.stringify({ username, password }),
         });
 
-        const assignedRoles = username === 'admin' ? ['admin', 'user'] : ['user'];
-        authActions.login(res.token, username, assignedRoles);
+        const assignedRoles = Array.isArray(res.roles) ? res.roles : ['user'];
+        authActions.login(res.handle || username, assignedRoles);
 
         const destination = redirectTarget ? decodeURIComponent(redirectTarget) : '/profile';
         router.navigate(destination);
@@ -54,11 +53,11 @@ export function createLoginPage(): HTMLElement {
     }
   },
     div({ className: 'fluent-field' },
-      label({ className: 'fluent-field-label' }, 'Username (try "admin")'),
+      label({ className: 'fluent-field-label' }, 'Username'),
       usernameInput
     ),
     div({ className: 'fluent-field' },
-      label({ className: 'fluent-field-label' }, 'Password (try "secret")'),
+      label({ className: 'fluent-field-label' }, 'Password'),
       passwordInput
     ),
     button({ type: 'submit', className: 'fluent-primary-button full-width' }, 'Sign In'),
