@@ -77,7 +77,14 @@ export async function apiFetch<T = any>(endpoint: string, options: ApiOptions = 
   };
 
   if (body !== undefined && body !== null && !(body instanceof FormData) && !(typeof body === 'string')) {
-    requestInit.body = JSON.stringify(body);
+    const jsonBody = JSON.stringify(body);
+    if (jsonBody.length > 128 * 1024 && typeof CompressionStream !== 'undefined') {
+      const stream = new Blob([jsonBody]).stream().pipeThrough(new CompressionStream('gzip'));
+      requestInit.body = await new Response(stream).arrayBuffer();
+      headers['Content-Encoding'] = 'gzip';
+    } else {
+      requestInit.body = jsonBody;
+    }
   } else if (body !== undefined && body !== null) {
     requestInit.body = body as BodyInit;
   }

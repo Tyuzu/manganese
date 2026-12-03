@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
+    "build:analyze": "npm run build && node scripts/check-budgets.mjs",
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest"
@@ -19,6 +20,7 @@
     "@types/node": "^22.0.0",
     "jsdom": "^26.0.0",
     "mkcert": "^3.2.0",
+    "rollup-plugin-visualizer": "^7.3.0",
     "vite-plugin-mkcert": "^2.1.0",
     "vitest": "^3.2.4"
   }

@@ -1,0 +1,5 @@
+{
+  "devDependencies": {
+    "rollup-plugin-visualizer": "^7.3.0"
+  }
+}

@@ -31,7 +31,6 @@ import {
   type ScannedPage,
 } from './scan/types';
 import { clamp, createId } from './scan/utils';
-import { createWorker } from 'tesseract.js';
 
 export async function createScanPage(): Promise<HTMLElement> {
   // State
@@ -52,7 +51,7 @@ export async function createScanPage(): Promise<HTMLElement> {
   let isOcrProcessing = false;
   let isExporting = false;
 
-  let ocrWorker: Awaited<ReturnType<typeof createWorker>> | null = null;
+  let ocrWorker: { recognize: (image: string) => Promise<{ data: { text: string } }>; terminate: () => Promise<unknown> } | null = null;
   let ocrRequestId = 0;
 
   let activeCornerIndex: number | null = null;
@@ -867,6 +866,7 @@ export async function createScanPage(): Promise<HTMLElement> {
 
     try {
       if (!ocrWorker) {
+        const { createWorker } = await import('tesseract.js');
         ocrWorker = await createWorker('eng');
       }
 

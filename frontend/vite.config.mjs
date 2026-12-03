@@ -1,5 +1,6 @@
 import { defineConfig } from 'vite';
 import mkcert from 'vite-plugin-mkcert';
+import { visualizer } from 'rollup-plugin-visualizer';
 
 export default defineConfig({
   test: {
@@ -8,7 +9,16 @@ export default defineConfig({
     setupFiles: ['./src/test/setup.ts'],
     include: ['src/**/*.test.ts'],
   },
-  plugins: [mkcert()],
+  plugins: [
+    mkcert(),
+    visualizer({
+      filename: 'dist/bundle-analysis.html',
+      template: 'treemap',
+      gzipSize: true,
+      brotliSize: true,
+      emitFile: false,
+    }),
+  ],
   server: {
     host: '0.0.0.0',
     port: 3000,
