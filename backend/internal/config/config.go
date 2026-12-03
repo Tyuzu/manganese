@@ -18,6 +18,10 @@ type Config struct {
 	CookieSecure      bool
 	CookieDomain      string
 	AllowedOrigins    map[string]bool
+	Environment       string
+	MaxRequestBytes   int64
+	FFmpegTimeout     time.Duration
+	ExportJobTTL      time.Duration
 	AdminUsername     string
 	AdminPassword     string
 	AdminPasswordHash string
@@ -62,6 +66,21 @@ func Default() (Config, error) {
 		}
 	}
 
+	maxRequestBytes, err := strconv.ParseInt(env("MAX_REQUEST_BYTES", "125829120"), 10, 64)
+	if err != nil || maxRequestBytes <= 0 {
+		return Config{}, fmt.Errorf("MAX_REQUEST_BYTES must be a positive integer")
+	}
+
+	ffmpegTimeoutMinutes, err := strconv.Atoi(env("FFMPEG_TIMEOUT_MINUTES", "5"))
+	if err != nil || ffmpegTimeoutMinutes <= 0 {
+		return Config{}, fmt.Errorf("FFMPEG_TIMEOUT_MINUTES must be a positive integer")
+	}
+
+	exportJobTTLHours, err := strconv.Atoi(env("EXPORT_JOB_TTL_HOURS", "24"))
+	if err != nil || exportJobTTLHours <= 0 {
+		return Config{}, fmt.Errorf("EXPORT_JOB_TTL_HOURS must be a positive integer")
+	}
+
 	return Config{
 		Host:              env("HOST", "localhost"),
 		Port:              env("PORT", "4000"),
@@ -71,6 +90,10 @@ func Default() (Config, error) {
 		CookieSecure:      secure,
 		CookieDomain:      strings.TrimSpace(os.Getenv("AUTH_COOKIE_DOMAIN")),
 		AllowedOrigins:    allowedOrigins,
+		Environment:       env("ENVIRONMENT", "development"),
+		MaxRequestBytes:   maxRequestBytes,
+		FFmpegTimeout:     time.Duration(ffmpegTimeoutMinutes) * time.Minute,
+		ExportJobTTL:      time.Duration(exportJobTTLHours) * time.Hour,
 		AdminUsername:     username,
 		AdminPassword:     password,
 		AdminPasswordHash: passwordHash,

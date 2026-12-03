@@ -14,7 +14,7 @@ func TestCORSAllowsBrowserPreflightForProtectedRequests(t *testing.T) {
 
 	res := httptest.NewRecorder()
 
-	CORS(map[string]bool{"http://localhost:3000": true}, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	CORS(map[string]bool{"http://localhost:3000": true}, "development", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
 	})).ServeHTTP(res, req)
 

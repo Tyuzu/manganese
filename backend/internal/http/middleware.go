@@ -4,6 +4,7 @@ import (
 	"crypto/subtle"
 	"encoding/json"
 	"net/http"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -17,30 +18,65 @@ import (
 
 type visitor struct {
 	lastSeen time.Time
-	tokens   int
+	tokens   float64
 }
+
+const (
+	rateLimitCapacity = 30.0
+	rateLimitRefill   = 1.0 / 2.0 // one token every two seconds
+	rateLimitIdleTTL  = 10 * time.Minute
+)
 
 var (
 	visitors = make(map[string]*visitor)
 	mu       sync.Mutex
 )
 
-// RateLimit limits the number of requests per client IP.
+func clientIP(r *http.Request) string {
+	if forwarded := strings.TrimSpace(r.Header.Get("X-Forwarded-For")); forwarded != "" {
+		return strings.TrimSpace(strings.Split(forwarded, ",")[0])
+	}
+	if host, _, found := strings.Cut(r.RemoteAddr, ":"); found {
+		return host
+	}
+	return r.RemoteAddr
+}
+
+// RateLimit applies a token bucket and periodically removes inactive visitors.
 func RateLimit(next http.Handler) http.Handler {
+	go func() {
+		ticker := time.NewTicker(time.Minute)
+		defer ticker.Stop()
+		for now := range ticker.C {
+			mu.Lock()
+			for ip, v := range visitors {
+				if now.Sub(v.lastSeen) > rateLimitIdleTTL {
+					delete(visitors, ip)
+				}
+			}
+			mu.Unlock()
+		}
+	}()
+
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		ip := r.RemoteAddr
+		ip := clientIP(r)
+		now := time.Now()
 
 		mu.Lock()
 		v, exists := visitors[ip]
 		if !exists {
-			v = &visitor{lastSeen: time.Now(), tokens: 10}
+			v = &visitor{lastSeen: now, tokens: rateLimitCapacity}
 			visitors[ip] = v
+		} else {
+			elapsed := now.Sub(v.lastSeen).Seconds()
+			v.tokens = min(rateLimitCapacity, v.tokens+elapsed*rateLimitRefill)
+			v.lastSeen = now
 		}
-		v.lastSeen = time.Now()
-
-		if v.tokens <= 0 {
+		if v.tokens < 1 {
 			mu.Unlock()
-			http.Error(w, `{"error":"Too many requests"}`, http.StatusTooManyRequests)
+			retryAfter := int((1-v.tokens)/rateLimitRefill) + 1
+			w.Header().Set("Retry-After", strconv.Itoa(retryAfter))
+			writeJSON(w, http.StatusTooManyRequests, map[string]string{"error": "Too many requests"})
 			return
 		}
 		v.tokens--
@@ -51,12 +87,17 @@ func RateLimit(next http.Handler) http.Handler {
 }
 
 // CORS adds the CORS headers required by the frontend.
-func CORS(allowedOrigins map[string]bool, next http.Handler) http.Handler {
+func CORS(allowedOrigins map[string]bool, environment string, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		origin := r.Header.Get("Origin")
-		if origin != "" && allowedOrigins[origin] {
-			w.Header().Set("Access-Control-Allow-Origin", origin)
-			w.Header().Set("Vary", "Origin")
+		if origin != "" {
+			if allowedOrigins[origin] {
+				w.Header().Set("Access-Control-Allow-Origin", origin)
+				w.Header().Set("Vary", "Origin")
+			} else if strings.EqualFold(environment, "production") {
+				writeJSON(w, http.StatusForbidden, map[string]string{"error": "Origin is not allowed"})
+				return
+			}
 		}
 		w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS")
 		w.Header().Set("Access-Control-Allow-Headers", "Origin, Content-Type, Authorization, X-Requested-With, Accept")

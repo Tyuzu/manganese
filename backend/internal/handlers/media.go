@@ -284,6 +284,37 @@ func queueVideoExport(req mediaRequest) (mediaResponse, error) {
 	}, nil
 }
 
+func init() {
+	go cleanupExportJobsAndFiles()
+}
+
+func cleanupExportJobsAndFiles() {
+	ticker := time.NewTicker(time.Hour)
+	defer ticker.Stop()
+	for now := range ticker.C {
+		exportJobs.Range(func(key, value interface{}) bool {
+			job, ok := value.(*exportJob)
+			if ok && now.Sub(job.snapshot().UpdatedAt) > 24*time.Hour {
+				if job.Output != "" {
+					_ = os.Remove(job.Output)
+				}
+				exportJobs.Delete(key)
+			}
+			return true
+		})
+		dir := ensureExportDirectory()
+		entries, err := os.ReadDir(dir)
+		if err == nil {
+			for _, entry := range entries {
+				info, err := entry.Info()
+				if err == nil && now.Sub(info.ModTime()) > 24*time.Hour {
+					_ = os.Remove(filepath.Join(dir, entry.Name()))
+				}
+			}
+		}
+	}
+}
+
 func HandleMediaOperation(w http.ResponseWriter, r *http.Request, mediaType string, fallbackOperation string) {
 	var req mediaRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
@@ -302,6 +333,18 @@ func HandleMediaOperation(w http.ResponseWriter, r *http.Request, mediaType stri
 	}
 	if strings.TrimSpace(req.FileName) == "" {
 		req.FileName = fmt.Sprintf("processed-%s.bin", req.MediaType)
+	}
+
+	req.FileName = strings.TrimSpace(req.FileName)
+	if validatedName, err := validateFilename(req.FileName); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+		return
+	} else {
+		req.FileName = validatedName
+	}
+	if err := validateMediaRequest(req); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+		return
 	}
 
 	// Route to video exporter if applicable

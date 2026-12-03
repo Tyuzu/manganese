@@ -42,5 +42,19 @@ func NewRouter(cfg config.Config) stdhttp.Handler {
 	router.GET("/api/v1/video/download", auth(handlers.HandleVideoDownload))
 	router.GET("/api/video/download", auth(handlers.HandleVideoDownload))
 
-	return CORS(cfg.AllowedOrigins, RateLimit(router))
+	limited := LimitRequestBody(cfg.MaxRequestBytes, router)
+	corsLimited := CORS(cfg.AllowedOrigins, cfg.Environment, limited)
+	return RateLimit(corsLimited)
+}
+
+// LimitRequestBody rejects oversized request bodies before JSON decoding.
+func LimitRequestBody(limit int64, next stdhttp.Handler) stdhttp.Handler {
+	return stdhttp.HandlerFunc(func(w stdhttp.ResponseWriter, r *stdhttp.Request) {
+		if r.ContentLength > limit {
+			writeJSON(w, stdhttp.StatusRequestEntityTooLarge, map[string]string{"error": "request body too large"})
+			return
+		}
+		r.Body = stdhttp.MaxBytesReader(w, r.Body, limit)
+		next.ServeHTTP(w, r)
+	})
 }

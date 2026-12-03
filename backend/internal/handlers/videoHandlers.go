@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"bufio"
+	"context"
 	"fmt"
 	"net/http"
 	"os"
@@ -152,8 +153,13 @@ func processVideoExportWithProgress(job *exportJob, req mediaRequest) (mediaResp
 
 	args := buildVideoExportArgs(req, sourcePath, audioInputs, subtitlePath)
 	args = append(args, outputPath)
+	if err := validateFFmpegArgs(args); err != nil {
+		return mediaResponse{}, err
+	}
 
-	cmd := exec.Command("ffmpeg", args...)
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, "ffmpeg", args...)
 	stderrPipe, err := cmd.StderrPipe()
 	if err != nil {
 		return mediaResponse{}, fmt.Errorf("failed to create stderr pipe: %w", err)
@@ -485,4 +491,29 @@ func formatSRTTimestamp(seconds float64) string {
 	secs := whole % 60
 
 	return fmt.Sprintf("%02d:%02d:%02d,%03d", hours, minutes, secs, ms)
+}
+
+func validateFFmpegArgs(args []string) error {
+	if len(args) < 8 || len(args) > 200 {
+		return fmt.Errorf("invalid FFmpeg argument count")
+	}
+	allowedPrefixes := map[string]bool{
+		"-y": true, "-ss": true, "-i": true, "-to": true, "-vf": true, "-r": true,
+		"-map": true, "-b:v": true, "-af": true, "-c:v": true, "-preset": true,
+		"-crf": true, "-pix_fmt": true, "-c:a": true, "-c:s": true,
+		"-movflags": true, "-shortest": true,
+	}
+	for i := 0; i < len(args); i++ {
+		arg := args[i]
+		if strings.HasPrefix(arg, "-") {
+			if !allowedPrefixes[arg] && arg != "-y" {
+				return fmt.Errorf("disallowed FFmpeg argument")
+			}
+			continue
+		}
+		if strings.ContainsRune(arg, '\x00') {
+			return fmt.Errorf("invalid FFmpeg argument")
+		}
+	}
+	return nil
 }
