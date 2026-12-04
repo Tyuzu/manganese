@@ -56,6 +56,7 @@ import {
   exportProjectJson as saveProjectJson,
   parseProjectJson,
 } from './image-studio/project';
+import ExifReader from 'exifreader';
 
 export function createImageEditorPage(): HTMLDivElement {
   const root = buildImageStudioShell();
@@ -494,12 +495,7 @@ export function createImageEditorPage(): HTMLDivElement {
 
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     ctx.drawImage(bitmap, 0, 0);
-
     applyCanvasTransform(doc);
-    updateMaskOverlay(doc);
-
-    query<HTMLElement>('[data-role="render-info"]').textContent =
-      bitmap.width + " × " + bitmap.height + " preview";
   }
 
   async function renderPreview(): Promise<void> {
@@ -752,6 +748,14 @@ export function createImageEditorPage(): HTMLDivElement {
       void renderPreview();
     });
     scheduleAutosave();
+
+    try {
+      const tags = ExifReader.load(await doc.source.arrayBuffer(), { expanded: true });
+      const count = Object.values(tags).reduce((sum, group) => sum + (typeof group === 'object' && group ? Object.keys(group).length : 0), 0);
+      if (count) setStatus(`Metadata loaded · ${count} fields`);
+    } catch {
+      // Metadata is optional; unsupported formats remain editable.
+    }
   }
 
   async function openImageFiles(files: FileList | File[]): Promise<void> {
@@ -865,8 +869,17 @@ export function createImageEditorPage(): HTMLDivElement {
 
     try {
       setStatus("Preparing full-resolution export…");
-      const result = await exportImageWithRenderer(doc, renderer, mime, quality, setStatus);
-      downloadRenderResult(doc, result, mime);
+      const result = await exportImageWithRenderer(doc, renderer, mime === 'application/pdf' ? 'image/png' : mime, quality, setStatus);
+      if (mime === 'application/pdf') {
+        const { jsPDF } = await import('jspdf');
+        const pdf = new jsPDF({ orientation: result.width >= result.height ? 'landscape' : 'portrait', unit: 'px', format: [result.width, result.height], hotfixes: ['px_scaling'] });
+        if (!result.blob) throw new Error('Could not prepare PDF image');
+        const dataUrl = await new Promise<string>((resolve, reject) => { const reader = new FileReader(); reader.onload = () => resolve(String(reader.result)); reader.onerror = () => reject(reader.error); reader.readAsDataURL(result.blob!); });
+        pdf.addImage(dataUrl, 'PNG', 0, 0, result.width, result.height);
+        pdf.save(doc.name.replace(/\.[^.]+$/, '') + '-edited.pdf');
+      } else {
+        downloadRenderResult(doc, result, mime);
+      }
       setStatus("Export complete: " + result.width + " × " + result.height);
     } catch (error) {
       setStatus(error instanceof Error ? "Export failed: " + error.message : "Export failed");
@@ -1374,6 +1387,42 @@ export function createImageEditorPage(): HTMLDivElement {
       case "close":
         if (doc) {
           closeDocument(doc.id);
+        }
+        return;
+
+      case "apply-preset":
+        if (doc) {
+          const preset = query<HTMLSelectElement>('[data-role="preset-select"]').value;
+          const presets: Record<string, Partial<FilterState>> = {
+            vintage: { brightness: -8, contrast: 12, saturation: -18, temperature: 18, vignette: 32 },
+            portrait: { brightness: 8, contrast: 6, saturation: -6, exposure: 4, vignette: 8 },
+            vivid: { contrast: 18, saturation: 35, exposure: 5 },
+            monochrome: { saturation: -100, contrast: 12 },
+            warm: { temperature: 35, saturation: 8, brightness: 3 },
+            cool: { temperature: -35, saturation: 4, contrast: 6 },
+            none: {},
+          };
+          doc.filters = { ...DEFAULT_FILTERS, ...presets[preset] };
+          updateRevision(doc); updateControls();
+          setStatus(preset === 'none' ? 'Custom preset active' : preset[0].toUpperCase() + preset.slice(1) + ' preset applied');
+        }
+        return;
+
+      case "reset-preset":
+        if (doc) { doc.filters = { ...DEFAULT_FILTERS }; updateRevision(doc); updateControls(); }
+        return;
+
+      case "apply-crop-preset":
+        if (doc) {
+          const preset = query<HTMLSelectElement>('[data-role="crop-preset"]').value;
+          if (preset !== 'free') {
+            const [w, h] = preset.split(':').map(Number);
+            const current = getGeometry(doc);
+            const scale = Math.min(current.width / w, current.height / h);
+            const width = Math.round(w * scale); const height = Math.round(h * scale);
+            doc.crop = { x: Math.max(0, Math.round((current.width-width)/2)), y: Math.max(0, Math.round((current.height-height)/2)), width: Math.min(width,current.width), height: Math.min(height,current.height) };
+            resizeMaskCanvas(doc, true); updateRevision(doc); updateControls(); setStatus('Crop ratio applied: ' + preset);
+          }
         }
         return;
     }

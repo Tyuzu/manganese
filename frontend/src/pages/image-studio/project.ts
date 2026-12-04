@@ -7,18 +7,22 @@ import {
   stateFromDocument,
 } from './renderer';
 
-export async function exportProjectJson(doc: EditorDocument): Promise<void> {
+export async function buildPortableProject(doc: EditorDocument): Promise<Record<string, unknown>> {
   const source = await blobToDataUrl(doc.source);
   const mask = doc.hasMask
     ? await blobToDataUrl(await canvasToBlob(doc.maskCanvas, 'image/png'))
     : null;
 
-  const project = {
+  return {
     format: 'image-studio-project',
     version: 1,
     state: stateFromDocument(doc),
     assets: { source, mask },
   };
+}
+
+export async function exportProjectJson(doc: EditorDocument): Promise<void> {
+  const project = await buildPortableProject(doc);
 
   const blob = new Blob([JSON.stringify(project)], { type: 'application/json' });
   const filename = doc.name.replace(/\.[^.]+$/, '') + '.image-studio.json';

@@ -48,6 +48,10 @@ func NewRouter(cfg config.Config) stdhttp.Handler {
 	router.GET("/api/v1/video/download", auth(handlers.HandleVideoDownload))
 	router.GET("/api/video/download", auth(handlers.HandleVideoDownload))
 
+		// Project Sharing Endpoints
+	router.POST("/api/v1/image/projects/share", auth(ShareProject))
+	router.GET("/api/v1/image/projects/share/:id", auth(GetSharedProject))
+
 	limited := LimitRequestBody(cfg.MaxRequestBytes, router)
 	corsLimited := CORS(cfg.AllowedOrigins, cfg.Environment, limited)
 	secured := SecurityHeaders(cfg.Environment, corsLimited)

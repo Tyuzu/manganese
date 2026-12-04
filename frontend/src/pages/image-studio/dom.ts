@@ -148,6 +148,7 @@ export function buildImageStudioShell(): HTMLDivElement {
     ['image/jpeg', 'JPEG'],
     ['image/webp', 'WebP'],
     ['image/avif', 'AVIF'],
+    ['application/pdf', 'PDF'],
   ];
 
   for (const [value, label] of formats) {
@@ -160,6 +161,7 @@ export function buildImageStudioShell(): HTMLDivElement {
   actions.append(
     savedProjects,
     exportFormat,
+    button('Share project', 'share-project'),
     button('Export image', 'export', 'primary'),
   );
 
@@ -271,6 +273,14 @@ export function buildImageStudioShell(): HTMLDivElement {
     ]),
   );
 
+  // Crop guides
+  const cropPresetSelect = createElement('select', 'ie-select', { 'data-role': 'crop-preset', 'aria-label': 'Crop aspect ratio' });
+  for (const [value, label] of [['free','Free'],['1:1','Square 1:1'],['4:5','Portrait 4:5'],['16:9','Widescreen 16:9'],['3:2','Photo 3:2'],['2:3','Portrait 2:3']]) {
+    const option = createElement('option'); option.value = value; option.textContent = label; cropPresetSelect.append(option);
+  }
+  const straighten = rangeControl('straighten', -45, 45, 0, 1);
+  leftSidebar.append(section('Crop guides', [field('Aspect ratio', cropPresetSelect), field('Straighten', straighten), buttonRow(button('Apply crop preset','apply-crop-preset'))]));
+
   // Masks
   const maskCheckbox = createElement('input', '', { type: 'checkbox', 'data-role': 'mask-enabled' });
   const maskLabel = createElement('label', 'ie-check');
@@ -338,6 +348,45 @@ export function buildImageStudioShell(): HTMLDivElement {
     ]),
   );
 
+  // Templates
+  const templateSelect = createElement('select', 'ie-select', {
+    'data-role': 'template-select',
+    'aria-label': 'Canvas template',
+  });
+  for (const [value, label] of [
+    ['', 'Choose template'],
+    ['instagram-square', 'Instagram · 1080 × 1080'],
+    ['instagram-story', 'Instagram Story · 1080 × 1920'],
+    ['facebook-post', 'Facebook Post · 1200 × 630'],
+    ['youtube-thumbnail', 'YouTube · 1280 × 720'],
+    ['a4-print', 'A4 Print · 2480 × 3508'],
+    ['letter-print', 'US Letter · 2550 × 3300'],
+  ]) {
+    const option = createElement('option');
+    option.value = value;
+    option.textContent = label;
+    templateSelect.append(option);
+  }
+
+  leftSidebar.append(
+    section('Templates', [
+      templateSelect,
+      buttonRow(button('Apply template', 'apply-template'), button('Reset size', 'reset-template')),
+    ]),
+  );
+
+  // Workflow
+  const workflowNote = createElement('p', 'ie-small-note');
+  workflowNote.textContent = 'Shortcuts: V brush, H hand, L loupe, C crop focus, Ctrl/Cmd+Z undo, Ctrl/Cmd+Shift+Z redo, Ctrl/Cmd+E export.';
+
+  leftSidebar.append(
+    section('Workflow', [
+      buttonRow(button('Undo', 'undo'), button('Redo', 'redo')),
+      buttonRow(button('Crop', 'crop-shortcut'), button('Export', 'export')),
+      workflowNote,
+    ]),
+  );
+
   // Workspace
   const workspace = createElement('main', 'ie-workspace', {
     'aria-label': 'Image editing workspace',
@@ -370,7 +419,7 @@ export function buildImageStudioShell(): HTMLDivElement {
 
   const emptyDescription = createElement('p');
   emptyDescription.textContent =
-    'Your original image remains unchanged. All edits are stored as project settings.';
+    'Your original image remains unchanged. Drag and drop an image here, paste from the clipboard, or use Open image.';
 
   emptyState.append(emptyTitle, emptyDescription);
 
@@ -420,22 +469,38 @@ export function buildImageStudioShell(): HTMLDivElement {
     ]),
   );
 
-  // Text overlay
-  const textInput = createElement('input', '', {
-    type: 'text',
-    'data-role': 'text',
-    placeholder: 'Enter text...',
-    'aria-label': 'Watermark or caption',
-  });
+  // Histogram and tone controls
+  const histogram = createElement('canvas', 'ie-histogram', { 'data-role': 'histogram', 'aria-label': 'Live image histogram' });
+  histogram.width = 260;
+  histogram.height = 110;
+  const toneControls = ['shadows','highlights','blacks','whites','red','green','blue'].map((role) => rangeControl(role, -100, 100, 0));
+  rightSidebar.append(section('Histogram & tone', [
+    histogram,
+    field('Shadows', toneControls[0]), field('Highlights', toneControls[1]),
+    field('Blacks', toneControls[2]), field('Whites', toneControls[3]),
+    field('Red channel', toneControls[4]), field('Green channel', toneControls[5]), field('Blue channel', toneControls[6]),
+  ]));
 
-  const textNote = createElement('p', 'ie-small-note');
-  textNote.textContent =
-    'Text is rendered during preview and export.';
+  rightSidebar.append(section('Comparison', [
+    buttonRow(button('Hold original','hold-original'), button('Split original','toggle-comparison')),
+  ]));
+
+  const fontSelect = createElement('select', 'ie-select', { 'data-role': 'text-font', 'aria-label': 'Watermark font' });
+  for (const font of ['Inter','Arial','Georgia','Verdana','Times New Roman']) {
+    const option = createElement('option'); option.value = font; option.textContent = font; fontSelect.append(option);
+  }
+  const textColor = createElement('input', '', { type: 'color', 'data-role': 'text-color', value: '#ffffff', 'aria-label': 'Text color' });
+  const textOpacity = rangeControl('text-opacity', 0, 100, 100);
+  const textStroke = rangeControl('text-stroke', 0, 20, 0);
+  const textShadow = rangeControl('text-shadow', 0, 40, 0);
 
   rightSidebar.append(
-    section('Text overlay', [
-      field('Bottom watermark / caption', textInput),
-      textNote,
+    section('Text styling', [
+      field('Font', fontSelect),
+      field('Color', textColor),
+      field('Opacity', textOpacity),
+      field('Stroke', textStroke),
+      field('Shadow', textShadow),
     ]),
   );
 

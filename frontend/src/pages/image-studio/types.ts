@@ -2,7 +2,8 @@ export type ExportMime =
   | "image/png"
   | "image/jpeg"
   | "image/webp"
-  | "image/avif";
+  | "image/avif"
+  | "application/pdf";
 
 export type FilterState = {
   brightness: number;
