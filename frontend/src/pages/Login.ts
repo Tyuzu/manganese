@@ -1,8 +1,8 @@
 import "../../css/login.css";
 
 import { div, h2, form, label, input, button } from '../components/ui/dom';
-import { apiFetch } from '../api';
-import { authActions } from '../appState';
+import { apiFetch } from '../api/api';
+import { authActions } from '../state/appState';
 import { router } from '../main';
 
 export function createLoginPage(): HTMLElement {

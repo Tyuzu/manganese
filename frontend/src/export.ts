@@ -1,4 +1,4 @@
-import { appStore, authActions } from './appState';
+import { appStore, authActions } from './state/appState';
 import { setupRouter } from './routes';
 import { notifyError } from './errorHandling';
 

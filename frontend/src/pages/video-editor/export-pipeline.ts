@@ -1,5 +1,5 @@
-import { appStore } from '../../appState';
-import { downloadVideoFromServer, exportVideoWithFFmpeg } from '../../api';
+import { appStore } from '../../state/appState';
+import { downloadVideoFromServer, exportVideoWithFFmpeg } from '../../api/api';
 import type {
   AudioTrack,
   BlendMode,

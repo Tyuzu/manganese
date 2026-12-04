@@ -1,5 +1,5 @@
-import { appStore } from '../../appState';
-import { processMediaOnServer } from '../../api';
+import { appStore } from '../../state/appState';
+import { processMediaOnServer } from '../../api/api';
 import type { ExportFormat, ScannerPageItem } from './types';
 
 export interface PdfExportDependencies {

@@ -1,4 +1,4 @@
-import { processMediaOnServer, type MediaServerProcessRequest, type MediaOperationResponse } from '../api';
+import { processMediaOnServer, type MediaServerProcessRequest, type MediaOperationResponse } from '../api/api';
 import { notifyError } from '../errorHandling';
 
 export interface RetryOptions {

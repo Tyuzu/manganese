@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { authActions } from './appState';
+import { authActions } from '../appState';
 import { apiFetch, buildMediaOperationRequest, getVideoExportStatus, processMediaOnServer } from './api';
 
 describe('API success and failure responses', () => {
@@ -60,5 +60,5 @@ describe('API success and failure responses', () => {
   });
 });
 
-import { appStore } from './appState';
+import { appStore } from '../appState';
 function appStateSnapshot() { return appStore.getState().isAuthenticated; }

@@ -1,5 +1,5 @@
-import { appStore } from '../../appState';
-import { processMediaOnServer } from '../../api';
+import { appStore } from '../../state/appState';
+import { processMediaOnServer } from '../../api/api';
 import type { ExportFormat, ScannedPage } from './types';
 import { getPageCropBounds, loadImage } from './utils';
 import { validateOutputFilename } from '../../services/filenames';

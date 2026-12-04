@@ -1,7 +1,7 @@
-export { APP_THEMES, EDITOR_THEMES } from './config/config';
-export type { AppTheme, EditorThemeName } from './config/config';
+export { APP_THEMES, EDITOR_THEMES } from '../../config/config';
+export type { AppTheme, EditorThemeName } from '../../config/config';
 
-import { APP_THEMES, EDITOR_THEMES, type AppTheme, type EditorThemeName } from './config/config';
+import { APP_THEMES, EDITOR_THEMES, type AppTheme, type EditorThemeName } from '../../config/config';
 
 export function getPreferredTheme(): AppTheme {
   if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {

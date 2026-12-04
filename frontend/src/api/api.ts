@@ -1,5 +1,5 @@
-import { appStore, authActions } from './appState';
-import { AppError, notifyError } from './errorHandling';
+import { appStore, authActions } from '../state/appState';
+import { AppError, notifyError } from '../errorHandling';
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL ?? '/api/v1').replace(/\/+$/, '');
 

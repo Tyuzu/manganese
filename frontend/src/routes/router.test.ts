@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { appStore, authActions } from './appState';
-import { createRouter } from './routes/router';
+import { appStore, authActions } from '../state/appState';
+import { createRouter } from './router';
 
 describe('route protection and redirects', () => {
   beforeEach(() => {

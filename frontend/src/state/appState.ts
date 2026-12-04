@@ -1,6 +1,6 @@
-import { createStore } from './state/store';
-import { withPersistence } from './state/persistence';
-import { applyEditorTheme, applyTheme, normalizeEditorTheme, normalizeTheme, type AppTheme, type EditorThemeName } from './theme';
+import { createStore } from './store';
+import { withPersistence } from './persistence';
+import { applyEditorTheme, applyTheme, normalizeEditorTheme, normalizeTheme, type AppTheme, type EditorThemeName } from '../components/layout/theme';
 
 export type MediaProcessingMode = 'browser' | 'server';
 

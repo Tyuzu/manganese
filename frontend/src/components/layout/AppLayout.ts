@@ -1,5 +1,5 @@
 import { div, main, footer, p } from '../ui/dom';
-import { appStore } from '../../appState';
+import { appStore } from '../../state/appState';
 import { createNavElement } from './NavBar';
 import { createAppHeader, createHeaderActions } from './header';
 

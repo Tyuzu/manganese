@@ -7,7 +7,7 @@ import {
   // Assuming your dom helper supports select/option; fallback helper shown below if not
 } from "../ui/dom";
 
-import { appStore, authActions } from "../../appState";
+import { appStore, authActions } from "../../state/appState";
 import { router } from "../../main";
 import {
   APP_THEMES,
@@ -16,7 +16,7 @@ import {
   type EditorThemeName,
 } from "../../config/config";
 import { createNavElement } from "./NavBar";
-import { apiFetch } from "../../api";
+import { apiFetch } from "../../api/api";
 
 const isAppTheme = (val: string): val is AppTheme =>
   (APP_THEMES as readonly string[]).includes(val);
