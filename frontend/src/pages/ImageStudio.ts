@@ -73,6 +73,9 @@ export function createImageEditorPage(): HTMLDivElement {
   let animationFrame = 0;
   let autosaveTimer = 0;
   let brushActive = false;
+  let handActive = false;
+  let loupeActive = false;
+  let selectedAdjustmentId: string | null = null;
   let painting = false;
   let panning = false;
   let panStartX = 0;
@@ -80,6 +83,9 @@ export function createImageEditorPage(): HTMLDivElement {
   let panOriginX = 0;
   let panOriginY = 0;
   let lastPaintPoint: { x: number; y: number } | null = null;
+  const touchPointers = new Map<number, { x: number; y: number }>();
+  let pinchDistance = 0;
+  let pinchZoom = 1;
 
   const query = <T extends HTMLElement>(selector: string): T => {
     const element = root.querySelector<T>(selector);
@@ -97,6 +103,7 @@ export function createImageEditorPage(): HTMLDivElement {
 
   const canvas = query<HTMLCanvasElement>('[data-role="canvas"]');
   const overlayCanvas = query<HTMLCanvasElement>('[data-role="mask-overlay"]');
+  const loupeCanvas = query<HTMLCanvasElement>('[data-role="loupe"]');
   const canvasFrame = query<HTMLDivElement>('[data-role="canvas-frame"]');
 
   const emptyState = query<HTMLDivElement>('[data-role="empty"]');
@@ -276,6 +283,62 @@ export function createImageEditorPage(): HTMLDivElement {
     }
   }
 
+  function mergedAdjustmentFilters(doc: EditorDocument): FilterState {
+    const result = { ...doc.filters };
+
+    for (const layer of doc.adjustmentLayers) {
+      if (!layer.enabled) continue;
+
+      for (const key of Object.keys(result) as Array<keyof FilterState>) {
+        result[key] = result[key] + layer.filters[key];
+
+        if (key === 'blur') result[key] = clamp(result[key], 0, 20);
+        else if (key === 'vignette') result[key] = clamp(result[key], 0, 100);
+        else result[key] = clamp(result[key], -100, 100);
+      }
+    }
+
+    return result;
+  }
+
+  function adjustmentListElement(): HTMLDivElement {
+    return query<HTMLDivElement>('[data-role="adjustment-list"]');
+  }
+
+  function renderAdjustmentList(doc: EditorDocument): void {
+    const list = adjustmentListElement();
+    list.replaceChildren();
+
+    doc.adjustmentLayers.forEach((layer, index) => {
+      const item = document.createElement('div');
+      item.className = 'ie-adjustment-item' + (selectedAdjustmentId === layer.id ? ' active' : '');
+
+      const select = document.createElement('button');
+      select.type = 'button';
+      select.className = 'ie-adjustment-select';
+      select.textContent = (index + 1) + '. ' + layer.name;
+      select.addEventListener('click', () => {
+        selectedAdjustmentId = layer.id;
+        renderAdjustmentList(doc);
+        updateControls();
+      });
+
+      const toggle = document.createElement('button');
+      toggle.type = 'button';
+      toggle.className = 'ie-adjustment-toggle';
+      toggle.textContent = layer.enabled ? '✓' : '–';
+      toggle.setAttribute('aria-label', (layer.enabled ? 'Disable ' : 'Enable ') + layer.name);
+      toggle.addEventListener('click', () => {
+        layer.enabled = !layer.enabled;
+        updateRevision(doc);
+        renderAdjustmentList(doc);
+      });
+
+      item.append(select, toggle);
+      list.append(item);
+    });
+  }
+
   function updateControls(): void {
     const doc = activeDocument();
 
@@ -284,6 +347,7 @@ export function createImageEditorPage(): HTMLDivElement {
     >("[data-filter]");
 
     if (!doc) {
+      adjustmentListElement().replaceChildren();
       query<HTMLElement>('[data-role="document-info"]').textContent =
         "No image open";
 
@@ -295,22 +359,25 @@ export function createImageEditorPage(): HTMLDivElement {
 
     emptyState.hidden = true;
     canvasFrame.hidden = false;
+    renderAdjustmentList(doc);
 
     query<HTMLElement>('[data-role="document-info"]').textContent =
-      doc.name + " · " + doc.width + " × " + doc
       doc.name + " · " + doc.width + " × " + doc.height;
+
+    const selected = doc.adjustmentLayers.find((layer) => layer.id === selectedAdjustmentId);
 
     for (const input of controls) {
       const key = input.dataset.filter as keyof FilterState;
+      const displayed = selected ? selected.filters[key] : doc.filters[key];
 
-      input.value = String(doc.filters[key]);
+      input.value = String(displayed);
 
       const value = root.querySelector<HTMLElement>(
         '[data-filter-value="' + key + '"]'
       );
 
       if (value) {
-        value.textContent = String(doc.filters[key]);
+        value.textContent = String(displayed);
       }
     }
 
@@ -485,7 +552,7 @@ export function createImageEditorPage(): HTMLDivElement {
             rotation: doc.rotation,
             flipX: doc.flipX,
             flipY: doc.flipY,
-            filters: { ...doc.filters },
+            filters: mergedAdjustmentFilters(doc),
             maskEnabled: doc.maskEnabled,
             isExport: false,
             text: doc.text,
@@ -872,6 +939,23 @@ export function createImageEditorPage(): HTMLDivElement {
 
     if (!doc) return;
 
+    if (event.pointerType === "touch") {
+      event.preventDefault();
+      touchPointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+      canvas.setPointerCapture(event.pointerId);
+
+      if (touchPointers.size === 2) {
+        const points = Array.from(touchPointers.values());
+        pinchDistance = Math.hypot(points[1].x - points[0].x, points[1].y - points[0].y);
+        pinchZoom = doc.zoom;
+        panStartX = (points[0].x + points[1].x) / 2;
+        panStartY = (points[0].y + points[1].y) / 2;
+        panOriginX = doc.panX;
+        panOriginY = doc.panY;
+      }
+      return;
+    }
+
     if (brushActive) {
       painting = true;
       lastPaintPoint = null;
@@ -894,6 +978,27 @@ export function createImageEditorPage(): HTMLDivElement {
 
   canvas.addEventListener("pointermove", (event) => {
     const doc = activeDocument();
+
+    if (touchPointers.has(event.pointerId)) {
+      event.preventDefault();
+      touchPointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+
+      if (touchPointers.size >= 2 && doc) {
+        const points = Array.from(touchPointers.values());
+        const distance = Math.hypot(points[1].x - points[0].x, points[1].y - points[0].y);
+        const centerX = (points[0].x + points[1].x) / 2;
+        const centerY = (points[0].y + points[1].y) / 2;
+
+        if (pinchDistance > 0) {
+          doc.zoom = clamp(pinchZoom * (distance / pinchDistance), 0.25, 4);
+        }
+
+        doc.panX = panOriginX + (centerX - panStartX);
+        doc.panY = panOriginY + (centerY - panStartY);
+        applyCanvasTransform(doc);
+      }
+      return;
+    }
 
     if (painting) {
       updateMaskPoint(event);
@@ -922,11 +1027,19 @@ export function createImageEditorPage(): HTMLDivElement {
     }
   }
 
-  canvas.addEventListener("pointerup", () => {
+  canvas.addEventListener("pointerup", (event) => {
+    touchPointers.delete(event.pointerId);
+    if (touchPointers.size < 2) {
+      pinchDistance = 0;
+      const doc = activeDocument();
+      if (doc) scheduleAutosave();
+    }
     finishPainting();
     finishPanning();
   });
-  canvas.addEventListener("pointercancel", () => {
+  canvas.addEventListener("pointercancel", (event) => {
+    touchPointers.delete(event.pointerId);
+    pinchDistance = 0;
     finishPainting();
     finishPanning();
   });
@@ -1091,6 +1204,55 @@ export function createImageEditorPage(): HTMLDivElement {
         }
         return;
 
+      case "add-adjustment":
+        if (doc) {
+          const layer = {
+            id: crypto.randomUUID(),
+            name: "Adjustment " + (doc.adjustmentLayers.length + 1),
+            enabled: true,
+            filters: { ...DEFAULT_FILTERS },
+          };
+          doc.adjustmentLayers.push(layer);
+          selectedAdjustmentId = layer.id;
+          renderAdjustmentList(doc);
+          updateRevision(doc);
+          setStatus("Adjustment layer added");
+        }
+        return;
+
+      case "zoom-50":
+      case "zoom-100":
+      case "zoom-200":
+        if (doc) {
+          doc.zoom = action === "zoom-50" ? 0.5 : action === "zoom-100" ? 1 : 2;
+          doc.panX = 0;
+          doc.panY = 0;
+          updateControls();
+          updateRevision(doc);
+          setStatus("Zoom " + Math.round(doc.zoom * 100) + " percent");
+        }
+        return;
+
+      case "toggle-hand":
+        handActive = !handActive;
+        brushActive = false;
+        loupeActive = false;
+        loupeCanvas.style.display = "none";
+        canvas.style.cursor = handActive ? "grab" : "default";
+        setStatus(handActive ? "Hand tool enabled" : "Hand tool disabled");
+        updateControls();
+        return;
+
+      case "toggle-loupe":
+        loupeActive = !loupeActive;
+        handActive = false;
+        brushActive = false;
+        loupeCanvas.style.display = loupeActive ? "block" : "none";
+        canvas.style.cursor = loupeActive ? "crosshair" : "default";
+        setStatus(loupeActive ? "Loupe tool enabled" : "Loupe tool disabled");
+        updateControls();
+        return;
+
       case "fit":
         if (doc) {
           doc.zoom = 1;
@@ -1099,6 +1261,7 @@ export function createImageEditorPage(): HTMLDivElement {
           updateControls();
           scheduleRender(0);
           scheduleAutosave();
+          setStatus("Image fit to workspace");
         }
         return;
 
@@ -1162,7 +1325,13 @@ export function createImageEditorPage(): HTMLDivElement {
       const key = input.dataset.filter as keyof FilterState;
       const value = Number(input.value);
 
-      doc.filters[key] = value;
+      const selected = doc.adjustmentLayers.find((layer) => layer.id === selectedAdjustmentId);
+
+      if (selected) {
+        selected.filters[key] = value;
+      } else {
+        doc.filters[key] = value;
+      }
 
       const valueElement = root.querySelector<HTMLElement>(
         '[data-filter-value="' + key + '"]'

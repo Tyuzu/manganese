@@ -1,4 +1,3 @@
-
 import { FILTER_DEFINITIONS } from './types';
 
 const createElement = <K extends keyof HTMLElementTagNameMap>(
@@ -35,12 +34,15 @@ const section = (
   title: string,
   content: HTMLElement[],
 ): HTMLElement => {
-  const wrapper = createElement('section', 'ie-section');
+  const wrapper = createElement('details', 'ie-section');
+  wrapper.open = true;
 
-  const heading = createElement('h2', 'ie-section-title');
+  const heading = createElement('summary', 'ie-section-title');
   heading.textContent = title;
 
-  wrapper.append(heading, ...content);
+  const body = createElement('div', 'ie-section-body');
+  body.append(...content);
+  wrapper.append(heading, body);
   return wrapper;
 };
 
@@ -163,7 +165,8 @@ export function buildImageStudioShell(): HTMLDivElement {
 
   const status = createElement('div', 'ie-status-wrap', {
     role: 'status',
-    'aria-live': 'polite',
+    'aria-live': 'assertive',
+    'aria-atomic': 'true',
   });
 
   const loader = createElement('span', 'ie-loader', {
@@ -319,7 +322,16 @@ export function buildImageStudioShell(): HTMLDivElement {
   leftSidebar.append(
     section('View', [
       zoomField,
-      button('Fit image', 'fit'),
+      buttonRow(
+        button('Fit', 'fit'),
+        button('50%', 'zoom-50'),
+        button('100%', 'zoom-100'),
+        button('200%', 'zoom-200'),
+      ),
+      buttonRow(
+        button('Hand tool', 'toggle-hand'),
+        button('Loupe', 'toggle-loupe'),
+      ),
     ]),
   );
 
@@ -367,7 +379,8 @@ export function buildImageStudioShell(): HTMLDivElement {
 
   const canvas = createElement('canvas', 'ie-main-canvas', {
     'data-role': 'canvas',
-    'aria-label': 'Image editing canvas',
+    'aria-label': 'Image editing canvas. Use arrow keys to pan, plus and minus to zoom, and 0 to fit.',
+    tabindex: '0',
   });
 
   const maskOverlay = createElement('canvas', 'ie-mask-overlay', {
@@ -375,7 +388,14 @@ export function buildImageStudioShell(): HTMLDivElement {
     'aria-hidden': 'true',
   });
 
-  canvasFrame.append(canvas, maskOverlay);
+  const loupe = createElement('canvas', 'ie-loupe', {
+    'data-role': 'loupe',
+    'aria-hidden': 'true',
+  });
+  loupe.width = 160;
+  loupe.height = 160;
+
+  canvasFrame.append(canvas, maskOverlay, loupe);
   canvasScroll.append(emptyState, canvasFrame);
 
   workspace.append(toolbar, canvasScroll);
@@ -390,7 +410,11 @@ export function buildImageStudioShell(): HTMLDivElement {
   });
 
   rightSidebar.append(
-    section('Adjustments', [filterContainer]),
+    section('Adjustments', [
+      buttonRow(button('＋ Add adjustment', 'add-adjustment')),
+      createElement('div', 'ie-adjustment-list', { 'data-role': 'adjustment-list' }),
+      filterContainer,
+    ]),
   );
 
   // Text overlay

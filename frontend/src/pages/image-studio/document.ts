@@ -21,6 +21,12 @@ export async function createDocumentFromBlob(
     width: bitmap.width,
     height: bitmap.height,
     filters: { ...DEFAULT_FILTERS, ...(state?.filters || {}) } as FilterState,
+    adjustmentLayers: (state?.adjustmentLayers || []).map((layer) => ({
+      id: layer.id || createId(),
+      name: layer.name || 'Adjustment',
+      enabled: layer.enabled !== false,
+      filters: { ...DEFAULT_FILTERS, ...(layer.filters || {}) },
+    })),
     crop: state?.crop ? { ...state.crop } : null,
     rotation: normalizedRotation(state?.rotation ?? (state ? 0 : 180)),
     flipX: state ? !!state.flipX : true,

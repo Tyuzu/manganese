@@ -21,12 +21,20 @@ export type CropRect = {
   height: number;
 };
 
+export type AdjustmentLayer = {
+  id: string;
+  name: string;
+  enabled: boolean;
+  filters: FilterState;
+};
+
 export type ProjectState = {
   id: string;
   name: string;
   width: number;
   height: number;
   filters: FilterState;
+  adjustmentLayers: AdjustmentLayer[];
   crop: CropRect | null;
   rotation: number;
   flipX: boolean;

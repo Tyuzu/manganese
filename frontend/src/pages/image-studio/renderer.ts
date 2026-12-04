@@ -840,6 +840,7 @@ export function stateFromDocument(doc: EditorDocument): ProjectState {
     width: doc.width,
     height: doc.height,
     filters: { ...doc.filters },
+    adjustmentLayers: doc.adjustmentLayers.map((layer) => ({ ...layer, filters: { ...layer.filters } })),
     crop: doc.crop ? { ...doc.crop } : null,
     rotation: doc.rotation,
     flipX: doc.flipX,
@@ -1133,6 +1134,10 @@ export function createDefaultProjectState(doc: Pick<ProjectState, 'id' | 'name' 
     width: doc.width,
     height: doc.height,
     filters: { ...DEFAULT_FILTERS, ...(state?.filters ?? {}) },
+    adjustmentLayers: (state?.adjustmentLayers ?? []).map((layer) => ({
+      ...layer,
+      filters: { ...DEFAULT_FILTERS, ...(layer.filters ?? {}) },
+    })),
     crop: state?.crop ? { ...state.crop } : null,
     rotation: normalizedRotation(state?.rotation ?? 0),
     flipX: !!state?.flipX,

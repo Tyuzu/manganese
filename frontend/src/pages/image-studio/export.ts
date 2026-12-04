@@ -1,4 +1,4 @@
-import type { EditorDocument, ExportMime, RenderResult } from './types';
+import type { EditorDocument, ExportMime, FilterState, RenderResult } from './types';
 import { getGeometry, mimeExtension, renderFallback, downloadBlob } from './renderer';
 import type { WorkerRenderer } from './renderer';
 
@@ -16,6 +16,17 @@ export async function exportImage(
     maskBitmap = await createImageBitmap(doc.maskCanvas);
   }
 
+  const filters: FilterState = { ...doc.filters };
+  for (const layer of doc.adjustmentLayers) {
+    if (!layer.enabled) continue;
+    for (const key of Object.keys(filters) as Array<keyof FilterState>) {
+      filters[key] = filters[key] + layer.filters[key];
+      if (key === 'blur') filters[key] = Math.max(0, Math.min(20, filters[key]));
+      else if (key === 'vignette') filters[key] = Math.max(0, Math.min(100, filters[key]));
+      else filters[key] = Math.max(-100, Math.min(100, filters[key]));
+    }
+  }
+
   try {
     if (renderer.available) {
       const render = renderer.render(
@@ -27,7 +38,7 @@ export async function exportImage(
           rotation: doc.rotation,
           flipX: doc.flipX,
           flipY: doc.flipY,
-          filters: { ...doc.filters },
+          filters: { ...filters },
           maskEnabled: doc.maskEnabled,
           isExport: true,
           mime,
