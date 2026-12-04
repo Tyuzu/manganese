@@ -271,39 +271,42 @@ export function buildImageStudioShell(): HTMLDivElement {
     ]),
   );
 
-  // Mask brush
-  const brushSize = rangeControl('brush-size', 2, 200, 32);
-
-  const brushLabel = createElement('span', 'ie-field-label');
-  brushLabel.textContent = 'Brush size';
-
-  const brushValue = valueLabel('brush-value', '32 px');
-  brushLabel.append(brushValue);
-
-  const brushField = createElement('label', 'ie-field');
-  brushField.append(brushLabel, brushSize);
-
-  const maskCheckbox = createElement('input', '', {
-    type: 'checkbox',
-    'data-role': 'mask-enabled',
-  });
-
+  // Masks
+  const maskCheckbox = createElement('input', '', { type: 'checkbox', 'data-role': 'mask-enabled' });
   const maskLabel = createElement('label', 'ie-check');
-  maskLabel.append(
-    maskCheckbox,
-    document.createTextNode(' Apply adjustments only to mask'),
-  );
+  maskLabel.append(maskCheckbox, document.createTextNode(' Apply adjustments only to masks'));
+
+  const maskTools = createElement('div', 'ie-button-row');
+  for (const [label, action] of [
+    ['Brush', 'mask-tool-brush'], ['Gradient', 'mask-tool-gradient'],
+    ['Ellipse', 'mask-tool-ellipse'], ['Polygon', 'mask-tool-polygon'],
+  ]) maskTools.append(button(label, action));
+
+  const brushSize = rangeControl('brush-size', 2, 200, 32);
+  const brushHardness = rangeControl('brush-hardness', 0, 100, 80);
+  const brushOpacity = rangeControl('brush-opacity', 1, 100, 100);
+  const brushFlow = rangeControl('brush-flow', 1, 100, 100);
+  const feather = rangeControl('mask-feather', 0, 100, 0);
+
+  const maskLayers = createElement('div', 'ie-mask-layers', { 'data-role': 'mask-layers' });
 
   const maskNote = createElement('p', 'ie-small-note');
-  maskNote.textContent =
-    'Paint directly on the image to define the adjustment area.';
+  maskNote.textContent = 'Layers combine additively. Erase mode subtracts from the active layer.';
 
   leftSidebar.append(
-    section('Mask brush', [
-      button('Enable mask brush', 'toggle-brush'),
-      brushField,
+    section('Masks', [
+      maskTools,
       maskLabel,
-      button('Clear mask', 'clear-mask'),
+      field('Size', brushSize),
+      field('Hardness', brushHardness),
+      field('Opacity', brushOpacity),
+      field('Flow', brushFlow),
+      field('Feather', feather),
+      buttonRow(button('Add mask', 'add-mask'), button('Remove', 'remove-mask')),
+      maskLayers,
+      buttonRow(button('Enable tool', 'toggle-brush'), button('Erase', 'toggle-mask-erase')),
+      buttonRow(button('Undo stroke', 'undo-mask-stroke'), button('Invert', 'invert-mask')),
+      buttonRow(button('Clear active', 'clear-mask'), button('Remove background', 'remove-background')),
       maskNote,
     ]),
   );

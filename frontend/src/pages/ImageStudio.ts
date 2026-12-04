@@ -78,14 +78,10 @@ export function createImageEditorPage(): HTMLDivElement {
   let selectedAdjustmentId: string | null = null;
   let painting = false;
   let panning = false;
-  let panStartX = 0;
-  let panStartY = 0;
-  let panOriginX = 0;
-  let panOriginY = 0;
   let lastPaintPoint: { x: number; y: number } | null = null;
   const touchPointers = new Map<number, { x: number; y: number }>();
-  let pinchDistance = 0;
-  let pinchZoom = 1;
+
+  let polygonPoints: Array<{ x: number; y: number }> = [];
 
   const query = <T extends HTMLElement>(selector: string): T => {
     const element = root.querySelector<T>(selector);
@@ -398,32 +394,36 @@ export function createImageEditorPage(): HTMLDivElement {
     query<HTMLInputElement>('[data-role="mask-enabled"]').checked =
       doc.maskEnabled;
 
-    query<HTMLInputElement>('[data-role="text"]').value =
-      doc.text;
+    const hardness = query<HTMLInputElement>('[data-role="brush-hardness"]');
+    hardness.value = String(doc.brushHardness);
+    query<HTMLElement>('[data-role="brush-hardness-value"]').textContent = doc.brushHardness + '%';
+    const opacity = query<HTMLInputElement>('[data-role="brush-opacity"]');
+    opacity.value = String(doc.brushOpacity);
+    query<HTMLElement>('[data-role="brush-opacity-value"]').textContent = doc.brushOpacity + '%';
+    const flow = query<HTMLInputElement>('[data-role="brush-flow"]');
+    flow.value = String(doc.brushFlow);
+    query<HTMLElement>('[data-role="brush-flow-value"]').textContent = doc.brushFlow + '%';
+    const feather = query<HTMLInputElement>('[data-role="mask-feather"]');
+    const activeLayer = activeMaskLayer();
+    feather.value = String(activeLayer?.feather || 0);
+    query<HTMLElement>('[data-role="mask-feather-value"]').textContent = (activeLayer?.feather || 0) + ' px';
 
-    const crop = doc.crop || {
-      x: 0,
-      y: 0,
-      width: doc.width,
-      height: doc.height,
-    };
+    root.querySelectorAll<HTMLButtonElement>('[data-action^="mask-tool-"]').forEach((button) => {
+      const tool = button.dataset.action?.replace('mask-tool-', '');
+      button.classList.toggle('active', doc.maskTool === tool);
+    });
+    root.querySelector<HTMLButtonElement>('[data-action="toggle-mask-erase"]')?.classList.toggle('active', doc.brushErase);
 
-    query<HTMLInputElement>('[data-role="crop-x"]').value = String(crop.x);
-    query<HTMLInputElement>('[data-role="crop-y"]').value = String(crop.y);
-    query<HTMLInputElement>('[data-role="crop-width"]').value = String(crop.width);
-    query<HTMLInputElement>('[data-role="crop-height"]').value = String(crop.height);
-
-    root.querySelector<HTMLButtonElement>(
-      '[data-action="toggle-brush"]'
-    )?.classList.toggle("active", brushActive);
-
-    root.querySelector<HTMLButtonElement>(
-      '[data-action="toggle-brush"]'
-    )!.textContent = brushActive
-      ? "Disable mask brush"
-      : "Enable mask brush";
-
-    canvas.style.cursor = brushActive ? "crosshair" : "default";
+    const layersElement = query<HTMLElement>('[data-role="mask-layers"]');
+    layersElement.replaceChildren();
+    for (const layer of doc.maskLayers) {
+      const row = document.createElement('button');
+      row.type = 'button';
+      row.className = 'ie-button' + (layer.id === doc.activeMaskId ? ' active' : '');
+      row.dataset.maskId = layer.id;
+      row.textContent = `${layer.name}${layer.inverted ? ' · Inverted' : ''}${layer.enabled ? '' : ' · Hidden'}`;
+      layersElement.append(row);
+    }
   }
 
   function updateMaskOverlay(doc: EditorDocument): void {
@@ -875,6 +875,33 @@ export function createImageEditorPage(): HTMLDivElement {
     }
   }
 
+  function snapshotActiveMask(doc: EditorDocument): void {
+    const layer = doc.maskLayers.find((item) => item.id === doc.activeMaskId);
+    if (!layer) return;
+    const snapshot = document.createElement('canvas');
+    snapshot.width = layer.canvas.width;
+    snapshot.height = layer.canvas.height;
+    snapshot.getContext('2d')?.drawImage(layer.canvas, 0, 0);
+    layer.history.push(snapshot);
+    if (layer.history.length > 20) layer.history.shift();
+  }
+
+  function activeMaskLayer(): import('./image-studio/types').MaskLayer | null {
+    const doc = activeDocument();
+    if (!doc) return null;
+    return doc.maskLayers.find((layer) => layer.id === doc.activeMaskId) || doc.maskLayers[0] || null;
+  }
+
+  function rebuildMaskComposite(doc: EditorDocument): void {
+    const ctx = doc.maskCanvas.getContext('2d');
+    if (!ctx) return;
+    ctx.clearRect(0, 0, doc.maskCanvas.width, doc.maskCanvas.height);
+    for (const layer of doc.maskLayers) {
+      if (layer.enabled) ctx.drawImage(layer.canvas, 0, 0);
+    }
+    doc.maskRevision++;
+  }
+
   function updateMaskPoint(event: PointerEvent): void {
     const doc = activeDocument();
 
@@ -946,19 +973,41 @@ export function createImageEditorPage(): HTMLDivElement {
 
       if (touchPointers.size === 2) {
         const points = Array.from(touchPointers.values());
-        pinchDistance = Math.hypot(points[1].x - points[0].x, points[1].y - points[0].y);
-        pinchZoom = doc.zoom;
-        panStartX = (points[0].x + points[1].x) / 2;
-        panStartY = (points[0].y + points[1].y) / 2;
-        panOriginX = doc.panX;
-        panOriginY = doc.panY;
+        void points;
       }
       return;
     }
 
     if (brushActive) {
+      if (doc.maskTool === 'ellipse' || doc.maskTool === 'gradient') {
+        const rect = canvas.getBoundingClientRect();
+        polygonPoints.push({
+          x: (event.clientX - rect.left) / rect.width * doc.maskCanvas.width,
+          y: (event.clientY - rect.top) / rect.height * doc.maskCanvas.height,
+        });
+        if (polygonPoints.length >= 3 && event.detail >= 2) {
+          const layer = activeMaskLayer();
+          if (layer) {
+            snapshotActiveMask(doc);
+            const ctx = layer.canvas.getContext('2d');
+            ctx?.beginPath();
+            ctx?.moveTo(polygonPoints[0].x, polygonPoints[0].y);
+            for (const point of polygonPoints.slice(1)) ctx?.lineTo(point.x, point.y);
+            ctx?.closePath();
+            if (ctx) ctx.fillStyle = 'rgba(255,255,255,1)';
+            ctx?.fill();
+            rebuildMaskComposite(doc);
+            updateRevision(doc);
+            updateMaskOverlay(doc);
+          }
+          polygonPoints = [];
+        }
+        return;
+      }
+
       painting = true;
       lastPaintPoint = null;
+      snapshotActiveMask(doc);
 
       canvas.setPointerCapture(event.pointerId);
       updateMaskPoint(event);
@@ -968,48 +1017,7 @@ export function createImageEditorPage(): HTMLDivElement {
     if (event.button !== 0) return;
 
     panning = true;
-    panStartX = event.clientX;
-    panStartY = event.clientY;
-    panOriginX = doc.panX;
-    panOriginY = doc.panY;
-    canvas.style.cursor = "grabbing";
     canvas.setPointerCapture(event.pointerId);
-  });
-
-  canvas.addEventListener("pointermove", (event) => {
-    const doc = activeDocument();
-
-    if (touchPointers.has(event.pointerId)) {
-      event.preventDefault();
-      touchPointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
-
-      if (touchPointers.size >= 2 && doc) {
-        const points = Array.from(touchPointers.values());
-        const distance = Math.hypot(points[1].x - points[0].x, points[1].y - points[0].y);
-        const centerX = (points[0].x + points[1].x) / 2;
-        const centerY = (points[0].y + points[1].y) / 2;
-
-        if (pinchDistance > 0) {
-          doc.zoom = clamp(pinchZoom * (distance / pinchDistance), 0.25, 4);
-        }
-
-        doc.panX = panOriginX + (centerX - panStartX);
-        doc.panY = panOriginY + (centerY - panStartY);
-        applyCanvasTransform(doc);
-      }
-      return;
-    }
-
-    if (painting) {
-      updateMaskPoint(event);
-      return;
-    }
-
-    if (panning && doc) {
-      doc.panX = panOriginX + (event.clientX - panStartX);
-      doc.panY = panOriginY + (event.clientY - panStartY);
-      applyCanvasTransform(doc);
-    }
   });
 
   function finishPainting(): void {
@@ -1021,6 +1029,7 @@ export function createImageEditorPage(): HTMLDivElement {
     const doc = activeDocument();
 
     if (doc) {
+      snapshotActiveMask(doc);
       updateMaskOverlay(doc);
       scheduleRender(0);
       scheduleAutosave();
@@ -1030,7 +1039,6 @@ export function createImageEditorPage(): HTMLDivElement {
   canvas.addEventListener("pointerup", (event) => {
     touchPointers.delete(event.pointerId);
     if (touchPointers.size < 2) {
-      pinchDistance = 0;
       const doc = activeDocument();
       if (doc) scheduleAutosave();
     }
@@ -1039,7 +1047,6 @@ export function createImageEditorPage(): HTMLDivElement {
   });
   canvas.addEventListener("pointercancel", (event) => {
     touchPointers.delete(event.pointerId);
-    pinchDistance = 0;
     finishPainting();
     finishPanning();
   });
@@ -1185,6 +1192,101 @@ export function createImageEditorPage(): HTMLDivElement {
         if (doc) updateMaskOverlay(doc);
         return;
 
+      case "mask-tool-brush":
+      case "mask-tool-gradient":
+      case "mask-tool-ellipse":
+      case "mask-tool-polygon":
+        if (doc) {
+          doc.maskTool = action === "mask-tool-gradient" ? "gradient" : action === "mask-tool-ellipse" ? "ellipse" : action === "mask-tool-polygon" ? "polygon" : "brush";
+          brushActive = true;
+          updateControls();
+        }
+        return;
+
+      case "add-mask":
+        if (doc) {
+          const id = crypto.randomUUID();
+          const canvas = document.createElement('canvas');
+          canvas.width = doc.maskCanvas.width;
+          canvas.height = doc.maskCanvas.height;
+          doc.maskLayers.push({ id, name: `Mask ${doc.maskLayers.length + 1}`, enabled: true, inverted: false, feather: 0, canvas, history: [] });
+          doc.activeMaskId = id;
+          updateControls();
+          updateRevision(doc);
+        }
+        return;
+
+      case "remove-mask":
+        if (doc && doc.maskLayers.length > 1) {
+          doc.maskLayers = doc.maskLayers.filter((layer) => layer.id !== doc.activeMaskId);
+          doc.activeMaskId = doc.maskLayers[0].id;
+          rebuildMaskComposite(doc);
+          updateControls();
+          updateRevision(doc);
+        }
+        return;
+
+      case "toggle-mask-erase":
+        if (doc) {
+          doc.brushErase = !doc.brushErase;
+          updateControls();
+          setStatus(doc.brushErase ? "Mask erase enabled" : "Mask paint enabled");
+        }
+        return;
+
+      case "invert-mask":
+        if (doc) {
+          const layer = activeMaskLayer();
+          if (layer) {
+            snapshotActiveMask(doc);
+            layer.inverted = !layer.inverted;
+            rebuildMaskComposite(doc);
+            updateRevision(doc);
+            updateMaskOverlay(doc);
+          }
+        }
+        return;
+
+      case "undo-mask-stroke":
+        if (doc) {
+          const layer = activeMaskLayer();
+          const previous = layer?.history.pop();
+          if (layer && previous) {
+            const ctx = layer.canvas.getContext('2d');
+            ctx?.clearRect(0, 0, layer.canvas.width, layer.canvas.height);
+            ctx?.drawImage(previous, 0, 0);
+            rebuildMaskComposite(doc);
+            updateRevision(doc);
+            updateMaskOverlay(doc);
+          }
+        }
+        return;
+
+      case "remove-background":
+        if (doc) {
+          const layer = activeMaskLayer();
+          if (layer) {
+            snapshotActiveMask(doc);
+            const ctx = layer.canvas.getContext('2d');
+            if (ctx) {
+              ctx.clearRect(0, 0, layer.canvas.width, layer.canvas.height);
+              ctx.globalCompositeOperation = 'source-over';
+              ctx.drawImage(doc.bitmap, 0, 0, layer.canvas.width, layer.canvas.height);
+              const pixels = ctx.getImageData(0, 0, layer.canvas.width, layer.canvas.height);
+              for (let i = 0; i < pixels.data.length; i += 4) {
+                const luminance = (pixels.data[i] + pixels.data[i + 1] + pixels.data[i + 2]) / 3;
+                pixels.data[i + 3] = luminance < 238 ? 255 : 0;
+              }
+              ctx.putImageData(pixels, 0, 0);
+            }
+            rebuildMaskComposite(doc);
+            updateRevision(doc);
+            updateMaskOverlay(doc);
+            setStatus("Browser-assisted background estimate applied");
+          }
+        }
+        return;
+
       case "clear-mask":
         if (doc) {
           const ctx = doc.maskCanvas.getContext("2d");
@@ -1316,73 +1418,39 @@ export function createImageEditorPage(): HTMLDivElement {
     savedProjects.value = "";
   });
 
-  for (const input of root.querySelectorAll<HTMLInputElement>("[data-filter]")) {
-    const updateFilter = () => {
+  query<HTMLElement>('[data-role="mask-layers"]').addEventListener('click', (event) => {
+    const target = event.target as HTMLElement;
+    const row = target.closest<HTMLButtonElement>('button[data-mask-id]');
+    const doc = activeDocument();
+    if (!row || !doc) return;
+    doc.activeMaskId = row.dataset.maskId || doc.activeMaskId;
+    updateControls();
+  });
+
+  for (const [role, property, valueRole] of [
+    ['brush-hardness', 'brushHardness', 'brush-hardness-value'],
+    ['brush-opacity', 'brushOpacity', 'brush-opacity-value'],
+    ['brush-flow', 'brushFlow', 'brush-flow-value'],
+  ] as const) {
+    query<HTMLInputElement>(`[data-role="${role}"]`).addEventListener('input', (event) => {
       const doc = activeDocument();
-
       if (!doc) return;
-
-      const key = input.dataset.filter as keyof FilterState;
-      const value = Number(input.value);
-
-      const selected = doc.adjustmentLayers.find((layer) => layer.id === selectedAdjustmentId);
-
-      if (selected) {
-        selected.filters[key] = value;
-      } else {
-        doc.filters[key] = value;
-      }
-
-      const valueElement = root.querySelector<HTMLElement>(
-        '[data-filter-value="' + key + '"]'
-      );
-
-      if (valueElement) {
-        valueElement.textContent = String(value);
-      }
-
-      updateRevision(doc);
-    };
-
-    input.addEventListener("input", updateFilter);
-    input.addEventListener("change", () => scheduleRender(0));
+      const value = Number((event.target as HTMLInputElement).value);
+      doc[property] = clamp(value, property === 'brushHardness' ? 0 : 1, 100);
+      query<HTMLElement>(`[data-role="${valueRole}"]`).textContent = value + '%';
+      scheduleAutosave();
+    });
   }
 
-  query<HTMLInputElement>('[data-role="zoom"]').addEventListener(
-    "input",
-    (event) => {
-      const doc = activeDocument();
-
-      if (!doc) return;
-
-      const value = Number((event.target as HTMLInputElement).value);
-
-      doc.zoom = clamp(value / 100, 0.25, 4);
-
-      query<HTMLElement>('[data-role="zoom-value"]').textContent =
-        Math.round(doc.zoom * 100) + "%";
-
-      updateRevision(doc);
-    }
-  );
-
-  query<HTMLInputElement>('[data-role="brush-size"]').addEventListener(
-    "input",
-    (event) => {
-      const doc = activeDocument();
-
-      if (!doc) return;
-
-      const value = Number((event.target as HTMLInputElement).value);
-
-      doc.brushSize = clamp(value, 2, 200);
-
-      query<HTMLElement>('[data-role="brush-value"]').textContent =
-        doc.brushSize + " px";
-
-      scheduleAutosave();
-    }
-  );
+  query<HTMLInputElement>('[data-role="mask-feather"]').addEventListener('input', (event) => {
+    const doc = activeDocument();
+    const layer = activeMaskLayer();
+    if (!doc || !layer) return;
+    layer.feather = clamp(Number((event.target as HTMLInputElement).value), 0, 100);
+    query<HTMLElement>('[data-role="mask-feather-value"]').textContent = layer.feather + ' px';
+    rebuildMaskComposite(doc);
+    updateRevision(doc);
+  });
 
   query<HTMLInputElement>('[data-role="mask-enabled"]').addEventListener(
     "change",

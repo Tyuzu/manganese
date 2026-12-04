@@ -28,6 +28,18 @@ export type AdjustmentLayer = {
   filters: FilterState;
 };
 
+export type MaskTool = "brush" | "gradient" | "ellipse" | "polygon";
+
+export type MaskLayer = {
+  id: string;
+  name: string;
+  enabled: boolean;
+  inverted: boolean;
+  feather: number;
+  canvas: HTMLCanvasElement;
+  history: HTMLCanvasElement[];
+};
+
 export type ProjectState = {
   id: string;
   name: string;
@@ -45,6 +57,14 @@ export type ProjectState = {
   brushSize: number;
   maskEnabled: boolean;
   text: string;
+  brushHardness: number;
+  brushOpacity: number;
+  brushFlow: number;
+  brushErase: boolean;
+  maskTool: MaskTool;
+  activeMaskId: string;
+  maskLayers: Array<{ id: string; name: string; enabled: boolean; inverted: boolean; feather: number }>;
+
 };
 
 export type StoredProject = {
@@ -56,10 +76,12 @@ export type StoredProject = {
   mask: Blob | null;
 };
 
-export type EditorDocument = ProjectState & {
+export type EditorDocument = Omit<ProjectState, 'maskLayers' | 'activeMaskId'> & {
   source: Blob;
   bitmap: ImageBitmap;
   maskCanvas: HTMLCanvasElement;
+  maskLayers: MaskLayer[];
+  activeMaskId: string;
   hasMask: boolean;
   maskRevision: number;
   revision: number;

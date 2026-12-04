@@ -40,20 +40,46 @@ export async function createDocumentFromBlob(
     source: blob,
     bitmap,
     maskCanvas: document.createElement('canvas'),
+    maskLayers: [],
     hasMask: false,
     maskRevision: 0,
     revision: 0,
+    brushHardness: clamp(state?.brushHardness ?? 80, 0, 100),
+    brushOpacity: clamp(state?.brushOpacity ?? 100, 1, 100),
+    brushFlow: clamp(state?.brushFlow ?? 100, 1, 100),
+    brushErase: !!state?.brushErase,
+    maskTool: state?.maskTool || 'brush',
+    activeMaskId: '',
   };
 
   const geometry = getGeometry(doc);
   doc.maskCanvas.width = geometry.width;
   doc.maskCanvas.height = geometry.height;
 
+  doc.maskLayers = (state?.maskLayers?.length ? state.maskLayers : [{
+    id: 'mask-layer-1',
+    name: 'Mask 1',
+    enabled: true,
+    inverted: false,
+    feather: 0,
+  }]).map((layer) => {
+    const canvas = document.createElement('canvas');
+    canvas.width = geometry.width;
+    canvas.height = geometry.height;
+    return { id: layer.id, name: layer.name, enabled: layer.enabled !== false,
+      inverted: !!layer.inverted, feather: clamp(layer.feather ?? 0, 0, 100), canvas, history: [] };
+  });
+
+  doc.activeMaskId = state?.activeMaskId || doc.maskLayers[0].id;
+
   if (maskBlob) {
     const maskBitmap = await createImageBitmap(maskBlob);
     const maskContext = doc.maskCanvas.getContext('2d');
+    const activeLayer = doc.maskLayers.find((layer) => layer.id === doc.activeMaskId) || doc.maskLayers[0];
+    const layerContext = activeLayer.canvas.getContext('2d');
 
     maskContext?.drawImage(maskBitmap, 0, 0, doc.maskCanvas.width, doc.maskCanvas.height);
+    layerContext?.drawImage(maskBitmap, 0, 0, activeLayer.canvas.width, activeLayer.canvas.height);
     maskBitmap.close();
     doc.hasMask = true;
   }
@@ -78,6 +104,19 @@ export function resizeMaskCanvas(doc: EditorDocument, preserve = true): void {
   }
 
   doc.maskCanvas = newCanvas;
+
+  for (const layer of doc.maskLayers) {
+    const oldLayerCanvas = layer.canvas;
+    const resizedLayerCanvas = document.createElement('canvas');
+    resizedLayerCanvas.width = geometry.width;
+    resizedLayerCanvas.height = geometry.height;
+    const layerContext = resizedLayerCanvas.getContext('2d');
+    if (layerContext && preserve) {
+      layerContext.drawImage(oldLayerCanvas, 0, 0, oldLayerCanvas.width, oldLayerCanvas.height, 0, 0, geometry.width, geometry.height);
+    }
+    layer.canvas = resizedLayerCanvas;
+  }
+
   doc.maskRevision++;
 }
 
