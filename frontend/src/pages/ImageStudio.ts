@@ -1149,6 +1149,22 @@ export function createImageEditorPage(): HTMLDivElement {
     updateRevision(doc);
   }, { passive: false });
 
+  root.addEventListener("wheel", (event) => {
+    const target = event.target as HTMLElement;
+    const toolbarActions = target.closest<HTMLElement>(".ie-header-actions");
+
+    if (!toolbarActions) return;
+
+    const canScrollHorizontally = toolbarActions.scrollWidth > toolbarActions.clientWidth;
+    if (!canScrollHorizontally) return;
+
+    event.preventDefault();
+    const wheelDelta = Math.abs(event.deltaX) > Math.abs(event.deltaY)
+      ? event.deltaX
+      : event.deltaY;
+    toolbarActions.scrollLeft += wheelDelta;
+  }, { passive: false });
+
   function resetEdits(): void {
     const doc = activeDocument();
 
@@ -1497,6 +1513,26 @@ export function createImageEditorPage(): HTMLDivElement {
           }
         }
         return;
+
+      case "toggle-left-sidebar":
+      case "toggle-right-sidebar": {
+        const side = action === "toggle-left-sidebar" ? "left" : "right";
+        const layout = root.querySelector<HTMLElement>(".ie-layout");
+        const sidebar = root.querySelector<HTMLElement>(`.ie-sidebar.${side}`);
+        if (!layout || !sidebar) return;
+
+        const collapsed = sidebar.classList.toggle("collapsed");
+        layout.classList.toggle(`${side}-sidebar-collapsed`, collapsed);
+
+        const toggle = root.querySelector<HTMLButtonElement>(`[data-action="${action}"]`);
+        if (toggle) {
+          toggle.setAttribute("aria-expanded", String(!collapsed));
+          toggle.setAttribute("aria-label", `${collapsed ? "Maximize" : "Minimize"} ${side} sidebar`);
+          toggle.textContent = side === "left" ? (collapsed ? "›" : "‹") : (collapsed ? "‹" : "›");
+        }
+        setStatus(`${side === "left" ? "Left" : "Right"} sidebar ${collapsed ? "minimized" : "expanded"}`);
+        return;
+      }
     }
   }
 

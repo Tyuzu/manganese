@@ -190,8 +190,9 @@ export function buildImageStudioShell(): HTMLDivElement {
 
   loader.hidden = true;
 
-  const statusText = createElement('span', 'ie-status', {
+  const statusText = createElement('span', 'ie-footer-status', {
     'data-role': 'status',
+    'aria-live': 'polite',
   });
 
   statusText.textContent = 'Ready';
@@ -201,7 +202,7 @@ export function buildImageStudioShell(): HTMLDivElement {
   });
   documentInfo.textContent = 'No image open';
 
-  status.append(loader, statusText, documentInfo);
+  status.append(loader, documentInfo);
 
   const fileInput = createElement('input', '', {
     type: 'file',
@@ -240,6 +241,16 @@ export function buildImageStudioShell(): HTMLDivElement {
   const leftSidebar = createElement('aside', 'ie-sidebar left', {
     'aria-label': 'Image tools',
   });
+
+  const leftSidebarHeader = createElement('div', 'ie-sidebar-toggle-bar');
+  const leftSidebarLabel = createElement('span', 'ie-sidebar-label');
+  leftSidebarLabel.textContent = 'Tools';
+  const leftSidebarToggle = button('‹', 'toggle-left-sidebar');
+  leftSidebarToggle.className = 'ie-sidebar-toggle';
+  leftSidebarToggle.setAttribute('aria-label', 'Minimize left sidebar');
+  leftSidebarToggle.setAttribute('aria-expanded', 'true');
+  leftSidebarHeader.append(leftSidebarLabel, leftSidebarToggle);
+  leftSidebar.append(leftSidebarHeader);
 
   // Transform
   leftSidebar.append(
@@ -470,6 +481,16 @@ export function buildImageStudioShell(): HTMLDivElement {
     'aria-label': 'Image adjustments',
   });
 
+  const rightSidebarHeader = createElement('div', 'ie-sidebar-toggle-bar');
+  const rightSidebarLabel = createElement('span', 'ie-sidebar-label');
+  rightSidebarLabel.textContent = 'Adjust';
+  const rightSidebarToggle = button('›', 'toggle-right-sidebar');
+  rightSidebarToggle.className = 'ie-sidebar-toggle';
+  rightSidebarToggle.setAttribute('aria-label', 'Minimize right sidebar');
+  rightSidebarToggle.setAttribute('aria-expanded', 'true');
+  rightSidebarHeader.append(rightSidebarLabel, rightSidebarToggle);
+  rightSidebar.append(rightSidebarHeader);
+
   const filterContainer = createElement('div', '', {
     'data-role': 'filter-controls',
   });
@@ -575,7 +596,7 @@ export function buildImageStudioShell(): HTMLDivElement {
 
   engineStatus.textContent = 'Checking renderer…';
 
-  footer.append(engineDescription, engineStatus);
+  footer.append(engineDescription, statusText, engineStatus);
 
   root.append(header, tabs, layout, footer);
 

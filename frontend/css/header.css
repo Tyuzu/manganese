@@ -307,6 +307,7 @@
 
     .brand-block {
         gap: var(--space-sm);
+        min-width: 0;
     }
 
     .brand-mark {
@@ -316,17 +317,16 @@
 
     .brand-copy h1 {
         font-size: var(--font-size-base);
+        white-space: nowrap;
     }
 
     .header-meta {
-        position: absolute;
-        z-index: 130;
-        left: var(--space-sm);
-        top: 52px;
-
+        position: static;
+        z-index: auto;
         width: auto;
-        max-width: calc(100% - 132px);
-        justify-content: flex-start;
+        max-width: 178px;
+        margin-left: auto;
+        justify-content: flex-end;
         flex-wrap: nowrap;
         gap: var(--space-xs);
     }
@@ -361,8 +361,17 @@
         height: 30px;
     }
 
+    .brand-copy {
+        max-width: 118px;
+    }
+
+    .brand-copy h1 {
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
     .header-meta {
-        max-width: calc(100% - 112px);
+        max-width: 150px;
     }
 
     .header-theme-select {
