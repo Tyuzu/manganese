@@ -26,14 +26,14 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: var(--space-lg);
+    gap: var(--space-md);
 
     width: 100%;
     max-width: var(--max-width);
-    min-height: 76px;
+    min-height: 60px;
 
     margin: 0 auto;
-    padding: var(--space-md) var(--container-padding);
+    padding: var(--space-sm) var(--container-padding);
 
     box-sizing: border-box;
 }
@@ -50,8 +50,8 @@
     display: grid;
     place-items: center;
 
-    width: 42px;
-    height: 42px;
+    width: 36px;
+    height: 36px;
     flex-shrink: 0;
 
     color: var(--color-primary-fg);
@@ -115,7 +115,7 @@
     gap: var(--space-sm);
 
     max-width: 220px;
-    min-height: 30px;
+    min-height: 28px;
     padding: 0 var(--space-sm);
 
     color: var(--color-muted);
@@ -180,7 +180,7 @@
     appearance: none;
     -webkit-appearance: none;
 
-    min-height: 34px;
+    min-height: 30px;
     max-width: 175px;
 
     padding: 0 28px 0 var(--space-sm);
@@ -236,7 +236,7 @@
     align-items: center;
     justify-content: center;
 
-    min-height: 34px;
+    min-height: 30px;
     padding: 0 var(--space-md);
 
     color: var(--color-btn-fg);
@@ -292,46 +292,81 @@
 ============================================ */
 
 @media (max-width: 760px) {
+    .app-header {
+        position: relative;
+    }
+
     .brand-row {
-        align-items: flex-start;
-        flex-direction: column;
-        gap: var(--space-md);
+        align-items: center;
+        flex-direction: row;
+        gap: var(--space-sm);
 
-        padding: var(--space-md);
+        min-height: 48px;
+        padding: var(--space-xs) var(--space-sm);
     }
 
-    .header-meta {
-        width: 100%;
-        justify-content: flex-start;
+    .brand-block {
+        gap: var(--space-sm);
     }
 
-    .workspace-badge {
-        max-width: 100%;
+    .brand-mark {
+        width: 32px;
+        height: 32px;
     }
 
     .brand-copy h1 {
         font-size: var(--font-size-base);
     }
 
-    .brand-copy p {
-        font-size: 11px;
-    }
-}
-
-@media (max-width: 420px) {
     .header-meta {
+        position: absolute;
+        z-index: 130;
+        left: var(--space-sm);
+        top: 52px;
+
+        width: auto;
+        max-width: calc(100% - 132px);
+        justify-content: flex-start;
+        flex-wrap: nowrap;
         gap: var(--space-xs);
     }
 
     .workspace-badge {
-        max-width: 140px;
-        min-height: 28px;
-        padding: 0 var(--space-xs);
-        font-size: 11px;
+        display: none;
     }
 
     .header-theme-select {
-        max-width: 125px;
+        max-width: 118px;
+        min-height: 34px;
+    }
+
+    .header-action-btn {
+        min-height: 34px;
+        padding: 0 var(--space-sm);
+    }
+
+    .brand-copy p {
+        display: none;
+    }
+}
+
+@media (max-width: 420px) {
+    .brand-row {
+        min-height: 48px;
+        padding: var(--space-xs) var(--space-sm);
+    }
+
+    .brand-mark {
+        width: 30px;
+        height: 30px;
+    }
+
+    .header-meta {
+        max-width: calc(100% - 112px);
+    }
+
+    .header-theme-select {
+        max-width: 100px;
     }
 
     .header-action-btn {

@@ -63,6 +63,8 @@
   display: flex;
   align-items: center;
   gap: var(--space-sm);
+  flex: 1 1 auto;
+  min-width: 0;
   flex-wrap: nowrap;
   overflow-x: auto;
 }
@@ -671,12 +673,34 @@
   }
 
   .ie-topbar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-content: center;
+    gap: 8px;
     height: auto;
     min-height: 48px;
+    padding: 8px var(--space-sm);
+  }
+
+  .ie-brand {
+    grid-column: 1;
+    grid-row: 1;
   }
 
   .ie-status-wrap {
+    grid-column: 2;
+    grid-row: 1;
     max-width: 150px;
+    margin-left: 0;
+  }
+
+  .ie-header-actions {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    width: 100%;
+    min-height: 32px;
+    padding: 1px 0 4px;
+    scrollbar-width: thin;
   }
 
   .ie-loupe {

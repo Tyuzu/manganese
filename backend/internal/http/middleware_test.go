@@ -105,6 +105,43 @@ func TestLoginAndAuthTable(t *testing.T) {
 	}
 }
 
+func TestSignupLoginAndAuth(t *testing.T) {
+	cfg := testConfig()
+
+	signupReq := httptest.NewRequest(http.MethodPost, "/api/v1/signup", strings.NewReader(`{"username":"alice","password":"secret1"}`))
+	signupRes := httptest.NewRecorder()
+	Signup(cfg)(signupRes, signupReq, nil)
+	if signupRes.Code != http.StatusCreated {
+		t.Fatalf("signup got %d, want %d", signupRes.Code, http.StatusCreated)
+	}
+
+	duplicateReq := httptest.NewRequest(http.MethodPost, "/api/v1/signup", strings.NewReader(`{"username":"alice","password":"secret2"}`))
+	duplicateRes := httptest.NewRecorder()
+	Signup(cfg)(duplicateRes, duplicateReq, nil)
+	if duplicateRes.Code != http.StatusConflict {
+		t.Fatalf("duplicate signup got %d, want %d", duplicateRes.Code, http.StatusConflict)
+	}
+
+	loginReq := httptest.NewRequest(http.MethodPost, "/api/v1/login", strings.NewReader(`{"username":"alice","password":"secret1"}`))
+	loginRes := httptest.NewRecorder()
+	Login(cfg)(loginRes, loginReq, nil)
+	if loginRes.Code != http.StatusOK {
+		t.Fatalf("login got %d, want %d", loginRes.Code, http.StatusOK)
+	}
+
+	cookies := loginRes.Result().Cookies()
+	if len(cookies) == 0 {
+		t.Fatal("expected login session cookie")
+	}
+	authReq := httptest.NewRequest(http.MethodGet, "/protected", nil)
+	authReq.AddCookie(cookies[0])
+	authRes := httptest.NewRecorder()
+	Auth(cfg)(func(w http.ResponseWriter, r *http.Request, p httprouter.Params) { w.WriteHeader(http.StatusOK) })(authRes, authReq, nil)
+	if authRes.Code != http.StatusOK {
+		t.Fatalf("registered user auth got %d, want %d", authRes.Code, http.StatusOK)
+	}
+}
+
 func TestRouteProtectionAndRequestLimit(t *testing.T) {
 	cfg := testConfig()
 	handler := NewRouter(cfg)

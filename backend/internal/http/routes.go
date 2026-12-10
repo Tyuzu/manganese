@@ -21,6 +21,8 @@ func NewRouter(cfg config.Config) stdhttp.Handler {
 	router.GET("/api/v1/ready", Readiness)
 	router.GET("/api/v1/readiness", Readiness)
 	router.POST("/api/v1/login", Login(cfg))
+	router.POST("/api/v1/signup", Signup(cfg))
+	router.POST("/api/v1/register", Register(cfg))
 	router.POST("/api/v1/logout", Logout(cfg))
 
 	auth := Auth(cfg)
@@ -48,7 +50,7 @@ func NewRouter(cfg config.Config) stdhttp.Handler {
 	router.GET("/api/v1/video/download", auth(handlers.HandleVideoDownload))
 	router.GET("/api/video/download", auth(handlers.HandleVideoDownload))
 
-		// Project Sharing Endpoints
+	// Project Sharing Endpoints
 	router.POST("/api/v1/image/projects/share", auth(ShareProject))
 	router.GET("/api/v1/image/projects/share/:id", auth(GetSharedProject))
 

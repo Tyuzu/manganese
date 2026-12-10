@@ -494,8 +494,16 @@ export function buildImageStudioShell(): HTMLDivElement {
   const textStroke = rangeControl('text-stroke', 0, 20, 0);
   const textShadow = rangeControl('text-shadow', 0, 40, 0);
 
+  const textInput = createElement('input', '', {
+    type: 'text',
+    'data-role': 'text',
+    placeholder: 'Enter watermark or caption',
+    'aria-label': 'Watermark or caption',
+  });
+
   rightSidebar.append(
     section('Text styling', [
+      field('Text', textInput),
       field('Font', fontSelect),
       field('Color', textColor),
       field('Opacity', textOpacity),
