@@ -1,108 +1,93 @@
-Optimized tool selectionI’ll look at how the frontend app is currently bootstrapped and then I’ll give you a small export entry point you can load from another site without changing the app’s normal behavior.
+# Image Studio Improvement Status
 
-Read [](file:///d%3A/DoOrDie/dolomite/frontend/src/routes/index.ts)
+Status legend:
+- ✅ Done
+- 🟡 Partially implemented
+- ⬜ Pending
 
-Read [](file:///d%3A/DoOrDie/dolomite/frontend/src/appState.ts)
+## 1. Fix correctness issues
+- ⬜ Share project action: UI exists, but no handler or share/clipboard implementation is currently connected.
+- ⬜ Clear active mask: currently clears the composite mask, rather than clearing only the active mask layer and rebuilding the composite.
+- ⬜ Active-mask history: painting and undo history are not consistently scoped to the active mask.
+- 🟡 Render cancellation: existing preview/export cancellation exists, but superseded jobs can still overlap and need stricter lifecycle control.
+- 🟡 Bitmap and timer disposal: basic cleanup exists; temporary bitmap and timeout cleanup still needs complete auditing.
 
-Read [](file:///d%3A/DoOrDie/dolomite/frontend/src/routes/routes.ts)
+## 2. Improve the initial experience
+- ⬜ Centered drop/open landing state with onboarding.
+- 🟡 Open-image and drag-and-drop text is present, but it is not a dedicated polished empty-state workflow.
+- ✅ Export dialog shell exists in the DOM.
+- ⬜ Tool onboarding hints for brush, hand, loupe, and crop.
 
-Read [](file:///d%3A/DoOrDie/dolomite/frontend/src/routes/router.ts)
+## 3. Reduce interface clutter
+- 🟡 Sidebars can be collapsed and resized.
+- 🟡 Tool groups use collapsible details sections.
+- ⬜ Crop fields and export quality fully moved to contextual panels.
+- 🟡 Common view and transform controls exist, but remain distributed across sidebars.
+- 🟡 Workflow shortcut text exists; compact icons and complete tooltips remain pending.
 
-I’ve confirmed the app boots by creating a router and binding auth logout logic in main.ts. I’m shaping a small bridge module so a different site can invoke the app without rewriting the current SPA bootstrap.
+## 4. Add proper editing workflow
+- 🟡 `EditHistory` infrastructure is implemented in `history.ts`.
+- ⬜ `EditHistory` is not yet connected to the active editor controller.
+- ⬜ Visible undo/redo state is not integrated.
+- ⬜ History does not yet cover all live actions such as filter drags, text, and mask strokes.
+- ⬜ Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z, Ctrl/Cmd+O, and Ctrl/Cmd+S shortcuts are not connected end-to-end.
+- ⬜ History is not preserved across autosaves.
 
-Read [](file:///d%3A/DoOrDie/dolomite/frontend/package.json)
+## 5. Improve mask editing
+- 🟡 Brush size, hardness, opacity, flow, erase, and feather controls exist.
+- ⬜ Brush opacity/flow are not fully applied to mask compositing.
+- ⬜ Ellipse and polygon tools are placeholder-style behavior and need real shape drawing.
+- ⬜ Live brush preview and pressure sensitivity.
+- ⬜ Feathering and inverted mask layers need consistent renderer application.
+- ⬜ Mask thumbnails and per-layer enable/disable controls.
 
-Read [](file:///d%3A/DoOrDie/dolomite/frontend/vite.config.mjs)
+## 6. Improve rendering
+- 🟡 Preview and full-resolution export use separate entry paths, but can share more caching and lifecycle logic.
+- 🟡 Filter input updates schedule a debounced preview.
+- ⬜ Dedicated effect-only slider render path.
+- 🟡 Worker and bitmap caches exist; cache reuse still needs tuning.
+- 🟡 Preview cache keys use serialized document state and revision invalidation.
+- 🟡 Worker fallback exists, but worker crash recovery and fallback telemetry need stronger reporting.
 
-Created [](file:///d%3A/DoOrDie/dolomite/frontend/src/export.ts)
+## 7. Strengthen project portability
+- ✅ Imported JSON format, required assets, state type, width, and height are validated.
+- 🟡 Project version migration accepts known versions but still needs explicit migration functions for older structures.
+- ⬜ Document thumbnails in IndexedDB.
+- 🟡 Autosave status is shown, while failed-save reporting and recovery need improvement.
+- ⬜ Confirmation before deleting individual projects or flushing all projects.
+- ⬜ Compression for portable project JSON and IndexedDB source blobs.
 
-Replacing 17 lines with 8 lines in [](file:///d%3A/DoOrDie/dolomite/frontend/src/main.ts)
+## 8. Improve accessibility and responsiveness
+- 🟡 Range inputs and canvas have some accessible labels.
+- ✅ Visible focus styles for key controls.
+- ✅ Export uses a native dialog shell.
+- ⬜ Project-import dialog workflow.
+- 🟡 Responsive sidebar rules exist, but tablet and phone sidebars are not yet drawer-style overlays.
+- 🟡 Preview sizing is responsive but still references fixed 1080×720 fit limits and 3072-pixel caps.
 
-Read [](file:///d%3A/DoOrDie/dolomite/frontend/src/main.ts)
+## 9. Split the implementation
+- ✅ Initial module separation exists:
+  - `history.ts`
+  - `document.ts`
+  - `dom.ts`
+  - `export.ts`
+  - `project.ts`
+  - `storage.ts`
+  - `renderer.ts`
+  - `types.ts`
+- 🟡 Undo/redo history module exists but is not integrated.
+- ⬜ Extract `ImageStudioController`.
+- ⬜ Extract `MaskController`.
+- ⬜ Extract `KeyboardShortcuts`.
+- ⬜ Extract `ExportManager`.
+- ⬜ Extract `ToolManager`.
+- 🟡 `DocumentManager` responsibilities are partly represented by document/storage modules.
 
-Replacing 16 lines with 7 lines in [](file:///d%3A/DoOrDie/dolomite/frontend/src/main.ts)
-
-
-```
-
-```
-The bridge file is in place and the app entrypoint now routes through it; I’m compiling the frontend to verify the export works cleanly with the current TypeScript setup.
-
-Ran terminal command: cd /d/d:\DoOrDie\dolomite\frontend ; npm run build
-Completed with input: cd /d/d:\DoOrDie\dolomite\frontend ; npm run build
-
-Ran terminal command: Set-Location "d:\DoOrDie\dolomite\frontend"; npm run build
-
-## ✅ Export bridge for external site calls
-
-I added a reusable bootstrap helper in export.ts and switched the normal app startup in main.ts to use it.
-
-This lets another website:
-- mount the app into a container,
-- start on a specific route,
-- reuse the same router/auth logic,
-- and avoid double-binding listeners by using a singleton bootstrap.
-
-### Example usage
-
-```ts
-import { bootstrapDolomite } from 'https://your-app-host.example.com/app.js';
-
-const app = bootstrapDolomite({
-  mountId: 'dolomite-app',
-  startPath: '/images',
-  onReady: (instance) => {
-    console.log('Dolomite ready', instance);
-  },
-});
-
-app.login('demo-token', 'demo-user', ['user']);
-app.navigate('/scan');
-```
-
-### HTML embed pattern
-
-```html
-<div id="dolomite-app"></div>
-
-<script type="module">
-  const { bootstrapDolomite } = await import('https://your-app-host.example.com/app.js');
-  const app = bootstrapDolomite({
-    mountId: 'dolomite-app',
-    startPath: '/login'
-  });
-
-  app.navigate('/pdf');
-</script>
-```
-
-### What the helper exposes
-
-The export module exposes:
-- `bootstrapDolomite(...)`
-- `window.Dolomite.bootstrap(...)`
-- `window.Dolomite.app`
-
-It also safely ensures there is an `#app` root element and reuses the same app instance instead of registering duplicate window listeners.
-
----
-
-### Verification
-
-I verified the frontend still builds successfully with:
-
-```bash
-Set-Location "d:\DoOrDie\dolomite\frontend"; npm run build
-```
-
-Result: Vite + TypeScript build succeeded and generated the production bundle in the dist folder.
-
-If you want, I can also give you a version that is specifically designed for a script tag like:
-
-```html
-<script src="https://your-app-host.example.com/dolomite.js"></script>
-```
-
-so a remote site can call it without ES module imports.
-
-Made changes.
+## Highest-priority remaining work
+1. Integrate the edit history module into `ImageStudio.ts`.
+2. Implement active-mask painting, clearing, undo, and mask thumbnails correctly.
+3. Connect share, export dialog, keyboard shortcuts, and flush confirmation.
+4. Replace placeholder ellipse/polygon behavior with real shape tools.
+5. Improve worker fallback telemetry and complete resource disposal.
+6. Add thumbnails and stronger IndexedDB autosave reporting.
+7. Finish responsive drawers and contextual export/crop panels.

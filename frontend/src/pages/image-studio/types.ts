@@ -75,6 +75,7 @@ export type StoredProject = {
   state: ProjectState;
   source: Blob;
   mask: Blob | null;
+  thumbnail: Blob | null;
 };
 
 export type EditorDocument = Omit<ProjectState, 'maskLayers' | 'activeMaskId'> & {

@@ -168,6 +168,7 @@ export function buildImageStudioShell(): HTMLDivElement {
     savedProjects,
     exportFormat,
     button('Share project', 'share-project'),
+    button('Delete saved', 'delete-saved-project'),
     button('Export image', 'export', 'primary'),
   );
 
@@ -599,6 +600,27 @@ export function buildImageStudioShell(): HTMLDivElement {
   footer.append(engineDescription, statusText, engineStatus);
 
   root.append(header, tabs, layout, footer);
+
+  // Export dialog
+  const exportDialog = createElement('dialog', 'ie-export-dialog', {
+    'data-role': 'export-dialog',
+    'aria-label': 'Export image',
+  });
+
+  const exportTitle = createElement('h2');
+  exportTitle.textContent = 'Export image';
+  const dialogExportFormat = createElement('select', 'ie-select', {
+    'data-role': 'dialog-export-format',
+    'aria-label': 'Export format',
+  });
+  for (const [value, label] of [['image/png', 'PNG'], ['image/jpeg', 'JPEG'], ['image/webp', 'WebP'], ['image/avif', 'AVIF'], ['application/pdf', 'PDF']]) {
+    const option = createElement('option'); option.value = value; option.textContent = label; dialogExportFormat.append(option);
+  }
+  const dialogQuality = rangeControl('dialog-quality', 10, 100, 92);
+  const dialogActions = buttonRow(button('Cancel', 'close-export-dialog'), button('Export', 'confirm-export', 'primary'));
+  exportDialog.append(exportTitle, field('Format', dialogExportFormat), field('Quality', dialogQuality, '', 'dialog-quality-value', '92%'), dialogActions);
+
+  root.append(exportDialog);
 
   return root;
 }

@@ -15,7 +15,7 @@ export async function buildPortableProject(doc: EditorDocument): Promise<Record<
 
   return {
     format: 'image-studio-project',
-    version: 1,
+    version: 2,
     state: stateFromDocument(doc),
     assets: { source, mask },
   };
@@ -38,17 +38,28 @@ export type ParsedProject = {
 export async function parseProjectJson(file: File): Promise<ParsedProject> {
   const parsed = JSON.parse(await file.text());
 
-  if (
-    parsed.format !== 'image-studio-project' ||
-    parsed.version !== 1 ||
-    !parsed.assets?.source ||
-    !parsed.state
-  ) {
-    throw new Error('Unsupported or invalid project file.');
+  if (parsed.format !== 'image-studio-project') {
+    throw new Error('Unsupported project format.');
+  }
+  if (!Number.isInteger(parsed.version) || parsed.version < 1 || parsed.version > 2) {
+    throw new Error('Unsupported project version.');
+  }
+  if (!parsed.assets?.source || typeof parsed.state !== 'object' || parsed.state === null) {
+    throw new Error('Invalid project: source or state is missing.');
+  }
+  if (typeof parsed.state.name !== 'string' || !Number.isFinite(parsed.state.width) || !Number.isFinite(parsed.state.height)) {
+    throw new Error('Invalid project state.');
   }
 
+  const state = {
+    ...parsed.state,
+    filters: parsed.state.filters || {},
+    adjustmentLayers: Array.isArray(parsed.state.adjustmentLayers) ? parsed.state.adjustmentLayers : [],
+    maskLayers: Array.isArray(parsed.state.maskLayers) ? parsed.state.maskLayers : [],
+  } as ProjectState;
+
   return {
-    state: parsed.state as ProjectState,
+    state,
     source: dataUrlToBlob(parsed.assets.source),
     mask: parsed.assets.mask ? dataUrlToBlob(parsed.assets.mask) : null,
   };

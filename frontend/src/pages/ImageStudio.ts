@@ -53,10 +53,12 @@ import {
   exportImage as exportImageWithRenderer,
 } from './image-studio/export';
 import {
+  buildPortableProject,
   exportProjectJson as saveProjectJson,
   parseProjectJson,
 } from './image-studio/project';
 import ExifReader from 'exifreader';
+import { EditHistory } from './image-studio/history';
 
 export function createImageEditorPage(): HTMLDivElement {
   const root = buildImageStudioShell();
@@ -64,6 +66,7 @@ export function createImageEditorPage(): HTMLDivElement {
   let renderer = new WorkerRenderer();
   const database = new ProjectDatabase();
   const bitmapCache = new BitmapCache(8);
+  const editHistory = new EditHistory();
 
   const documents = new Map<string, EditorDocument>();
 
@@ -84,6 +87,7 @@ export function createImageEditorPage(): HTMLDivElement {
   const touchPointers = new Map<number, { x: number; y: number }>();
 
   let polygonPoints: Array<{ x: number; y: number }> = [];
+  let ellipseStart: { x: number; y: number } | null = null;
 
   const query = <T extends HTMLElement>(selector: string): T => {
     const element = root.querySelector<T>(selector);
@@ -424,13 +428,39 @@ export function createImageEditorPage(): HTMLDivElement {
     const layersElement = query<HTMLElement>('[data-role="mask-layers"]');
     layersElement.replaceChildren();
     for (const layer of doc.maskLayers) {
-      const row = document.createElement('button');
-      row.type = 'button';
-      row.className = 'ie-button' + (layer.id === doc.activeMaskId ? ' active' : '');
-      row.dataset.maskId = layer.id;
-      row.textContent = `${layer.name}${layer.inverted ? ' · Inverted' : ''}${layer.enabled ? '' : ' · Hidden'}`;
+      const row = document.createElement('div');
+      row.className = 'ie-mask-layer-row' + (layer.id === doc.activeMaskId ? ' active' : '');
+
+      const select = document.createElement('button');
+      select.type = 'button';
+      select.className = 'ie-mask-layer-select';
+      select.dataset.maskId = layer.id;
+
+      const thumb = document.createElement('canvas');
+      thumb.width = 48;
+      thumb.height = 32;
+      const thumbContext = thumb.getContext('2d');
+      thumbContext?.drawImage(layer.canvas, 0, 0, thumb.width, thumb.height);
+
+      const label = document.createElement('span');
+      label.textContent = `${layer.name}${layer.inverted ? ' · Inverted' : ''}`;
+      select.append(thumb, label);
+
+      const toggle = document.createElement('button');
+      toggle.type = 'button';
+      toggle.className = 'ie-mask-layer-toggle';
+      toggle.dataset.maskId = layer.id;
+      toggle.textContent = layer.enabled ? '✓' : '–';
+      toggle.setAttribute('aria-label', `${layer.enabled ? 'Disable' : 'Enable'} ${layer.name}`);
+
+      row.append(select, toggle);
       layersElement.append(row);
     }
+
+    root.querySelectorAll<HTMLButtonElement>('[data-action="undo"], [data-action="redo"]').forEach((button) => {
+      const undo = button.dataset.action === 'undo';
+      button.disabled = undo ? !editHistory.canUndo(doc.id) : !editHistory.canRedo(doc.id);
+    });
   }
 
   function updateMaskOverlay(doc: EditorDocument): void {
@@ -673,6 +703,18 @@ export function createImageEditorPage(): HTMLDivElement {
         maskBlob = await canvasToBlob(doc.maskCanvas, "image/png");
       }
 
+      let thumbnail: Blob | null = null;
+      const thumbnailCanvas = document.createElement("canvas");
+      const thumbnailScale = Math.min(1, 240 / Math.max(doc.width, doc.height));
+      thumbnailCanvas.width = Math.max(1, Math.round(doc.width * thumbnailScale));
+      thumbnailCanvas.height = Math.max(1, Math.round(doc.height * thumbnailScale));
+      const thumbnailContext = thumbnailCanvas.getContext("2d");
+
+      if (thumbnailContext) {
+        thumbnailContext.drawImage(doc.bitmap, 0, 0, thumbnailCanvas.width, thumbnailCanvas.height);
+        thumbnail = await canvasToBlob(thumbnailCanvas, "image/jpeg", 0.82);
+      }
+
       const record: StoredProject = {
         id: doc.id,
         name: doc.name,
@@ -680,6 +722,7 @@ export function createImageEditorPage(): HTMLDivElement {
         state: stateFromDocument(doc),
         source: doc.source,
         mask: maskBlob,
+        thumbnail,
       };
 
       await database.put(record);
@@ -838,16 +881,30 @@ export function createImageEditorPage(): HTMLDivElement {
     scheduleRender(120);
   }
 
-  async function exportProjectJson(): Promise<void> {
+  async function shareProject(): Promise<void> {
     const doc = activeDocument();
-    if (!doc) return;
+    if (!doc) {
+      setStatus("Open a document before sharing");
+      return;
+    }
 
     try {
-      setStatus("Preparing portable project…");
-      await saveProjectJson(doc);
-      setStatus("Project JSON exported");
+      setStatus("Preparing project to share…");
+      const project = await buildPortableProject(doc);
+      const file = new File([JSON.stringify(project)], doc.name.replace(/\.[^.]+$/, '') + '.image-studio.json', { type: 'application/json' });
+
+      if (navigator.share && (!navigator.canShare || navigator.canShare({ files: [file] }))) {
+        await navigator.share({ title: doc.name, text: 'Image Studio project', files: [file] });
+        setStatus("Project shared");
+      } else if (navigator.clipboard) {
+        await navigator.clipboard.writeText(JSON.stringify(project));
+        setStatus("Portable project JSON copied to clipboard");
+      } else {
+        await saveProjectJson(doc);
+        setStatus("Project downloaded for sharing");
+      }
     } catch (error) {
-      setStatus(error instanceof Error ? "Project export failed: " + error.message : "Project export failed");
+      setStatus(error instanceof Error ? "Share failed: " + error.message : "Share failed");
     }
   }
 
@@ -869,7 +926,9 @@ export function createImageEditorPage(): HTMLDivElement {
 
     const button = root.querySelector<HTMLButtonElement>('[data-action="export"]');
     const mime = fileFormat.value as ExportMime;
-    const quality = Number(query<HTMLInputElement>('[data-role="quality"]').value) / 100;
+    const dialogQuality = query<HTMLInputElement>('[data-role="dialog-quality"]');
+    const sidebarQuality = query<HTMLInputElement>('[data-role="quality"]');
+    const quality = Number(dialogQuality?.value || sidebarQuality.value) / 100;
 
     button?.setAttribute("disabled", "true");
 
@@ -886,7 +945,6 @@ export function createImageEditorPage(): HTMLDivElement {
       } else {
         downloadRenderResult(doc, result, mime);
       }
-      setStatus("Export complete: " + result.width + " × " + result.height);
     } catch (error) {
       setStatus(error instanceof Error ? "Export failed: " + error.message : "Export failed");
     } finally {
@@ -927,44 +985,47 @@ export function createImageEditorPage(): HTMLDivElement {
     if (!doc || !brushActive || !painting) return;
 
     const rect = canvas.getBoundingClientRect();
-
     if (rect.width <= 0 || rect.height <= 0) return;
 
-    const x =
-      ((event.clientX - rect.left) / rect.width) *
-      doc.maskCanvas.width;
+    const x = ((event.clientX - rect.left) / rect.width) * doc.maskCanvas.width;
+    const y = ((event.clientY - rect.top) / rect.height) * doc.maskCanvas.height;
+    const radius = doc.brushSize * (doc.maskCanvas.width / Math.max(1, rect.width));
+    const layer = activeMaskLayer();
+    if (!layer) return;
 
-    const y =
-      ((event.clientY - rect.top) / rect.height) *
-      doc.maskCanvas.height;
-
-    const radius = doc.brushSize * (
-      doc.maskCanvas.width / Math.max(1, rect.width)
-    );
-
-    const ctx = doc.maskCanvas.getContext("2d");
-
+    const ctx = layer.canvas.getContext('2d');
     if (!ctx) return;
 
-    ctx.lineCap = "round";
-    ctx.lineJoin = "round";
-    ctx.strokeStyle = "rgba(255,255,255,1)";
-    ctx.fillStyle = "rgba(255,255,255,1)";
-    ctx.lineWidth = Math.max(1, radius);
+    ctx.save();
+    ctx.globalCompositeOperation = doc.brushErase ? 'destination-out' : 'source-over';
+    ctx.globalAlpha = Math.max(0.01, (doc.brushOpacity / 100) * (doc.brushFlow / 100));
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
 
-    if (!lastPaintPoint) {
+    const hardness = clamp(doc.brushHardness / 100, 0, 1);
+    const drawDot = (pointX: number, pointY: number) => {
+      const gradient = ctx.createRadialGradient(pointX, pointY, radius / 2 * hardness, pointX, pointY, radius / 2);
+      gradient.addColorStop(0, 'rgba(255,255,255,1)');
+      gradient.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = gradient;
       ctx.beginPath();
-      ctx.arc(x, y, radius / 2, 0, Math.PI * 2);
+      ctx.arc(pointX, pointY, radius / 2, 0, Math.PI * 2);
       ctx.fill();
-    } else {
-      ctx.beginPath();
-      ctx.moveTo(lastPaintPoint.x, lastPaintPoint.y);
-      ctx.lineTo(x, y);
-      ctx.stroke();
+    };
+
+    if (!lastPaintPoint) drawDot(x, y);
+    else {
+      const distance = Math.hypot(x - lastPaintPoint.x, y - lastPaintPoint.y);
+      const steps = Math.max(1, Math.ceil(distance / Math.max(1, radius * 0.15)));
+      for (let index = 1; index <= steps; index++) {
+        const amount = index / steps;
+        drawDot(lastPaintPoint.x + (x - lastPaintPoint.x) * amount, lastPaintPoint.y + (y - lastPaintPoint.y) * amount);
+      }
     }
 
+    ctx.restore();
     lastPaintPoint = { x, y };
-
+    rebuildMaskComposite(doc);
     doc.hasMask = true;
     doc.maskRevision++;
 
@@ -1000,8 +1061,11 @@ export function createImageEditorPage(): HTMLDivElement {
       if (brushActive) {
         painting = true;
         lastPaintPoint = null;
+        editHistory.push(doc);
         snapshotActiveMask(doc);
-        updateMaskPoint(event);
+
+        canvas.setPointerCapture(event.pointerId);
+        return;
       } else {
         panning = true;
         lastPanPoint = { x: event.clientX, y: event.clientY };
@@ -1011,7 +1075,17 @@ export function createImageEditorPage(): HTMLDivElement {
     }
 
     if (brushActive) {
-      if (doc.maskTool === 'ellipse' || doc.maskTool === 'gradient') {
+      if (doc.maskTool === 'ellipse') {
+        const rect = canvas.getBoundingClientRect();
+        ellipseStart = {
+          x: (event.clientX - rect.left) / rect.width * doc.maskCanvas.width,
+          y: (event.clientY - rect.top) / rect.height * doc.maskCanvas.height,
+        };
+        canvas.setPointerCapture(event.pointerId);
+        return;
+      }
+
+      if (doc.maskTool === 'polygon') {
         const rect = canvas.getBoundingClientRect();
         polygonPoints.push({
           x: (event.clientX - rect.left) / rect.width * doc.maskCanvas.width,
@@ -1020,6 +1094,7 @@ export function createImageEditorPage(): HTMLDivElement {
         if (polygonPoints.length >= 3 && event.detail >= 2) {
           const layer = activeMaskLayer();
           if (layer) {
+            editHistory.push(doc);
             snapshotActiveMask(doc);
             const ctx = layer.canvas.getContext('2d');
             ctx?.beginPath();
@@ -1029,6 +1104,7 @@ export function createImageEditorPage(): HTMLDivElement {
             if (ctx) ctx.fillStyle = 'rgba(255,255,255,1)';
             ctx?.fill();
             rebuildMaskComposite(doc);
+            doc.hasMask = true;
             updateRevision(doc);
             updateMaskOverlay(doc);
           }
@@ -1039,6 +1115,7 @@ export function createImageEditorPage(): HTMLDivElement {
 
       painting = true;
       lastPaintPoint = null;
+      editHistory.push(doc);
       snapshotActiveMask(doc);
 
       canvas.setPointerCapture(event.pointerId);
@@ -1076,6 +1153,33 @@ export function createImageEditorPage(): HTMLDivElement {
       return;
     }
 
+    if (ellipseStart && brushActive && doc.maskTool === 'ellipse') {
+      event.preventDefault();
+      const rect = canvas.getBoundingClientRect();
+      const end = {
+        x: (event.clientX - rect.left) / rect.width * doc.maskCanvas.width,
+        y: (event.clientY - rect.top) / rect.height * doc.maskCanvas.height,
+      };
+      updateMaskOverlay(doc);
+      const ctx = overlayCanvas.getContext('2d');
+      if (ctx) {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(255,255,255,0.95)';
+        ctx.setLineDash([8, 6]);
+        ctx.beginPath();
+        ctx.ellipse(
+          (ellipseStart.x + end.x) / 2 * overlayCanvas.width / doc.maskCanvas.width,
+          (ellipseStart.y + end.y) / 2 * overlayCanvas.height / doc.maskCanvas.height,
+          Math.abs(end.x - ellipseStart.x) / 2 * overlayCanvas.width / doc.maskCanvas.width,
+          Math.abs(end.y - ellipseStart.y) / 2 * overlayCanvas.height / doc.maskCanvas.height,
+          0, 0, Math.PI * 2,
+        );
+        ctx.stroke();
+        ctx.restore();
+      }
+      return;
+    }
+
     if (painting && brushActive) {
       event.preventDefault();
       updateMaskPoint(event);
@@ -1107,10 +1211,41 @@ export function createImageEditorPage(): HTMLDivElement {
 
   canvas.addEventListener("pointerup", (event) => {
     touchPointers.delete(event.pointerId);
-    if (touchPointers.size < 2) {
-      const doc = activeDocument();
-      if (doc) scheduleAutosave();
+    const doc = activeDocument();
+    if (ellipseStart && doc && doc.maskTool === 'ellipse') {
+      const rect = canvas.getBoundingClientRect();
+      const end = {
+        x: (event.clientX - rect.left) / rect.width * doc.maskCanvas.width,
+        y: (event.clientY - rect.top) / rect.height * doc.maskCanvas.height,
+      };
+      const layer = activeMaskLayer();
+      if (layer) {
+        editHistory.push(doc);
+        snapshotActiveMask(doc);
+        const ctx = layer.canvas.getContext('2d');
+        if (ctx) {
+          ctx.save();
+          ctx.fillStyle = doc.brushErase ? 'rgba(0,0,0,1)' : 'rgba(255,255,255,1)';
+          ctx.globalCompositeOperation = doc.brushErase ? 'destination-out' : 'source-over';
+          ctx.beginPath();
+          ctx.ellipse(
+            (ellipseStart.x + end.x) / 2,
+            (ellipseStart.y + end.y) / 2,
+            Math.abs(end.x - ellipseStart.x) / 2,
+            Math.abs(end.y - ellipseStart.y) / 2,
+            0, 0, Math.PI * 2,
+          );
+          ctx.fill();
+          ctx.restore();
+        }
+        rebuildMaskComposite(doc);
+        doc.hasMask = true;
+        updateRevision(doc);
+        updateMaskOverlay(doc);
+      }
+      ellipseStart = null;
     }
+    if (touchPointers.size < 2 && doc) scheduleAutosave();
     finishPainting();
     finishPanning();
   });
@@ -1213,16 +1348,76 @@ export function createImageEditorPage(): HTMLDivElement {
         return;
 
       case "save-project":
-        void exportProjectJson();
+        if (doc) void saveProjectJson(doc);
+        return;
+
+      case "undo": {
+        if (doc && editHistory.undo(doc)) {
+          updateControls();
+          updateRevision(doc);
+          updateMaskOverlay(doc);
+          setStatus("Undo");
+        }
+        return;
+
+      }
+
+      case "redo":
+        if (doc && editHistory.redo(doc)) {
+          updateControls();
+          updateRevision(doc);
+          updateMaskOverlay(doc);
+          setStatus("Redo");
+        }
         return;
 
       case "flush-all":
-        void flushAllDocuments();
+        if (window.confirm("Flush all open documents and permanently clear saved projects?")) {
+          void flushAllDocuments();
+        }
         return;
 
-      case "export":
+      case "delete-saved-project": {
+        const id = savedProjects.value;
+        if (!id) {
+          setStatus("Choose a saved project to delete");
+          return;
+        }
+        if (window.confirm("Delete the selected saved project?")) {
+          void database.delete(id).then(() => {
+            if (documents.has(id)) closeDocument(id);
+            void refreshSavedProjects();
+            setStatus("Saved project deleted");
+          }).catch((error) => setStatus(error instanceof Error ? "Delete failed: " + error.message : "Delete failed"));
+        }
+        return;
+      }
+
+      case "share-project":
+        void shareProject();
+        return;
+
+      case "export": {
+        const dialog = root.querySelector<HTMLDialogElement>('[data-role="export-dialog"]');
+        const dialogFormat = query<HTMLSelectElement>('[data-role="dialog-export-format"]');
+        dialogFormat.value = fileFormat.value;
+        if (typeof dialog?.showModal === 'function') dialog.showModal();
+        else void exportImage();
+        return;
+      }
+
+      case "close-export-dialog":
+        root.querySelector<HTMLDialogElement>('[data-role="export-dialog"]')?.close();
+        return;
+
+      case "confirm-export": {
+        const dialog = root.querySelector<HTMLDialogElement>('[data-role="export-dialog"]');
+        const format = query<HTMLSelectElement>('[data-role="dialog-export-format"]').value;
+        fileFormat.value = format;
+        dialog?.close();
         void exportImage();
         return;
+      }
 
       case "rotate-left":
         if (doc) {
@@ -1390,20 +1585,24 @@ export function createImageEditorPage(): HTMLDivElement {
 
       case "clear-mask":
         if (doc) {
-          const ctx = doc.maskCanvas.getContext("2d");
-
-          ctx?.clearRect(
-            0,
-            0,
-            doc.maskCanvas.width,
-            doc.maskCanvas.height
-          );
-
-          doc.hasMask = false;
-          doc.maskRevision++;
-
-          updateRevision(doc);
-          updateMaskOverlay(doc);
+          const layer = activeMaskLayer();
+          if (layer) {
+            editHistory.push(doc);
+            snapshotActiveMask(doc);
+            const ctx = layer.canvas.getContext("2d");
+            ctx?.clearRect(0, 0, layer.canvas.width, layer.canvas.height);
+            rebuildMaskComposite(doc);
+            doc.hasMask = doc.maskLayers.some((item) => {
+              const itemContext = item.canvas.getContext('2d');
+              if (!item.enabled || !itemContext) return false;
+              const pixels = itemContext.getImageData(0, 0, item.canvas.width, item.canvas.height).data;
+              for (let index = 3; index < pixels.length; index += 4) if (pixels[index] > 0) return true;
+              return false;
+            });
+            updateRevision(doc);
+            updateMaskOverlay(doc);
+            setStatus("Active mask cleared");
+          }
         }
         return;
 
@@ -1536,36 +1735,33 @@ export function createImageEditorPage(): HTMLDivElement {
     }
   }
 
-  root.addEventListener("click", (event) => {
-    const target = event.target as HTMLElement;
-    const button = target.closest<HTMLButtonElement>("[data-action]");
+  window.addEventListener("keydown", (event) => {
+    const modifier = event.ctrlKey || event.metaKey;
+    if (!modifier) {
+      if (event.key.toLowerCase() === 'v') { brushActive = true; handActive = false; loupeActive = false; updateControls(); }
+      else if (event.key.toLowerCase() === 'h') handleAction('toggle-hand');
+      else if (event.key.toLowerCase() === 'l') handleAction('toggle-loupe');
+      else if (event.key.toLowerCase() === 'c') query<HTMLInputElement>('[data-role="crop-x"]')?.focus();
+      return;
+    }
 
-    if (!button) return;
-
-    const action = button.dataset.action;
-
-    if (action) handleAction(action);
+    const key = event.key.toLowerCase();
+    if (key === 'z') {
+      event.preventDefault();
+      handleAction(event.shiftKey ? 'redo' : 'undo');
+    } else if (key === 'o') {
+      event.preventDefault();
+      fileInput.value = '';
+      fileInput.click();
+    } else if (key === 's') {
+      event.preventDefault();
+      const doc = activeDocument();
+      if (doc) void saveProjectJson(doc);
+    } else if (key === 'e') {
+      event.preventDefault();
+      handleAction('export');
+    }
   });
-
-  const syncFullscreenButton = () => {
-    const fullscreenButton = root.querySelector<HTMLButtonElement>(
-      '[data-action="toggle-fullscreen"]'
-    );
-
-    if (!fullscreenButton) return;
-
-    const isFullscreen = document.fullscreenElement === root;
-    fullscreenButton.textContent = isFullscreen ? '⛶ Exit' : '⛶';
-    fullscreenButton.setAttribute(
-      'aria-label',
-      isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'
-    );
-    fullscreenButton.title = isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen';
-    root.classList.toggle('is-fullscreen', isFullscreen);
-  };
-
-  document.addEventListener('fullscreenchange', syncFullscreenButton);
-  syncFullscreenButton();
 
   fileInput.addEventListener("change", () => {
     if (fileInput.files?.length) {

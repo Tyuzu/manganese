@@ -146,6 +146,7 @@ export function previewCacheKey(doc: EditorDocument, width: number, height: numb
     maskRevision: doc.maskRevision,
     hasMask: doc.hasMask,
     text: doc.text,
+    revision: doc.revision,
   });
 }
 
