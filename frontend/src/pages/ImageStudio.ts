@@ -80,6 +80,7 @@ export function createImageEditorPage(): HTMLDivElement {
   let painting = false;
   let panning = false;
   let lastPaintPoint: { x: number; y: number } | null = null;
+  let lastPanPoint: { x: number; y: number } | null = null;
   const touchPointers = new Map<number, { x: number; y: number }>();
 
   let polygonPoints: Array<{ x: number; y: number }> = [];
@@ -248,6 +249,7 @@ export function createImageEditorPage(): HTMLDivElement {
   }
 
   function renderTabs(): void {
+    const statusWrap = tabsElement.querySelector<HTMLElement>('[data-role="tabs-status"]');
     tabsElement.replaceChildren();
 
     for (const doc of documents.values()) {
@@ -277,6 +279,10 @@ export function createImageEditorPage(): HTMLDivElement {
       tab.appendChild(button);
       tab.appendChild(removeButton);
       tabsElement.appendChild(tab);
+    }
+
+    if (statusWrap) {
+      tabsElement.appendChild(statusWrap);
     }
   }
 
@@ -359,7 +365,7 @@ export function createImageEditorPage(): HTMLDivElement {
     renderAdjustmentList(doc);
 
     query<HTMLElement>('[data-role="document-info"]').textContent =
-      doc.name + " · " + doc.width + " × " + doc.height;
+      doc.width + " × " + doc.height;
 
     const selected = doc.adjustmentLayers.find((layer) => layer.id === selectedAdjustmentId);
 
@@ -971,7 +977,14 @@ export function createImageEditorPage(): HTMLDivElement {
     if (!panning) return;
 
     panning = false;
-    canvas.style.cursor = brushActive ? "crosshair" : "default";
+    lastPanPoint = null;
+    canvas.style.cursor = handActive ? "grab" : brushActive ? "crosshair" : "default";
+  }
+
+  function updateCanvasPan(doc: EditorDocument, deltaX: number, deltaY: number): void {
+    doc.panX += deltaX;
+    doc.panY += deltaY;
+    canvasFrame.style.transform = `translate(${doc.panX}px, ${doc.panY}px)`;
   }
 
   canvas.addEventListener("pointerdown", (event) => {
@@ -984,9 +997,15 @@ export function createImageEditorPage(): HTMLDivElement {
       touchPointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
       canvas.setPointerCapture(event.pointerId);
 
-      if (touchPointers.size === 2) {
-        const points = Array.from(touchPointers.values());
-        void points;
+      if (brushActive) {
+        painting = true;
+        lastPaintPoint = null;
+        snapshotActiveMask(doc);
+        updateMaskPoint(event);
+      } else {
+        panning = true;
+        lastPanPoint = { x: event.clientX, y: event.clientY };
+        canvas.style.cursor = "grabbing";
       }
       return;
     }
@@ -1030,7 +1049,44 @@ export function createImageEditorPage(): HTMLDivElement {
     if (event.button !== 0) return;
 
     panning = true;
+    lastPanPoint = { x: event.clientX, y: event.clientY };
     canvas.setPointerCapture(event.pointerId);
+    canvas.style.cursor = handActive ? "grabbing" : "move";
+  });
+
+  canvas.addEventListener("pointermove", (event) => {
+    const doc = activeDocument();
+    if (!doc) return;
+
+    if (event.pointerType === "touch") {
+      const previous = touchPointers.get(event.pointerId);
+      if (!previous) return;
+
+      touchPointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+
+      if (brushActive && painting) {
+        event.preventDefault();
+        updateMaskPoint(event);
+      } else if (panning && touchPointers.size === 1) {
+        event.preventDefault();
+        const deltaX = event.clientX - previous.x;
+        const deltaY = event.clientY - previous.y;
+        updateCanvasPan(doc, deltaX, deltaY);
+      }
+      return;
+    }
+
+    if (painting && brushActive) {
+      event.preventDefault();
+      updateMaskPoint(event);
+      return;
+    }
+
+    if (panning && lastPanPoint) {
+      event.preventDefault();
+      updateCanvasPan(doc, event.clientX - lastPanPoint.x, event.clientY - lastPanPoint.y);
+      lastPanPoint = { x: event.clientX, y: event.clientY };
+    }
   });
 
   function finishPainting(): void {
@@ -1115,6 +1171,22 @@ export function createImageEditorPage(): HTMLDivElement {
     const doc = activeDocument();
 
     switch (action) {
+      case "toggle-fullscreen": {
+        if (!document.fullscreenEnabled) {
+          setStatus("Fullscreen is not supported by this browser");
+          return;
+        }
+
+        if (document.fullscreenElement === root) {
+          void document.exitFullscreen();
+        } else {
+          void root.requestFullscreen().catch(() => {
+            setStatus("Could not enter fullscreen");
+          });
+        }
+        return;
+      }
+
       case "open":
         fileInput.value = "";
         fileInput.click();
@@ -1438,6 +1510,26 @@ export function createImageEditorPage(): HTMLDivElement {
 
     if (action) handleAction(action);
   });
+
+  const syncFullscreenButton = () => {
+    const fullscreenButton = root.querySelector<HTMLButtonElement>(
+      '[data-action="toggle-fullscreen"]'
+    );
+
+    if (!fullscreenButton) return;
+
+    const isFullscreen = document.fullscreenElement === root;
+    fullscreenButton.textContent = isFullscreen ? '⛶ Exit' : '⛶';
+    fullscreenButton.setAttribute(
+      'aria-label',
+      isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'
+    );
+    fullscreenButton.title = isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen';
+    root.classList.toggle('is-fullscreen', isFullscreen);
+  };
+
+  document.addEventListener('fullscreenchange', syncFullscreenButton);
+  syncFullscreenButton();
 
   fileInput.addEventListener("change", () => {
     if (fileInput.files?.length) {

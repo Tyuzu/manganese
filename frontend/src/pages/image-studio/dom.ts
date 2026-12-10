@@ -50,6 +50,8 @@ const field = (
   label: string,
   control: HTMLElement,
   className = '',
+  valueRole = '',
+  value = '',
 ): HTMLLabelElement => {
   const wrapper = createElement(
     'label',
@@ -58,6 +60,10 @@ const field = (
 
   const title = createElement('span', 'ie-field-label');
   title.textContent = label;
+
+  if (valueRole) {
+    title.append(valueLabel(valueRole, value));
+  }
 
   wrapper.append(title, control);
   return wrapper;
@@ -165,7 +171,13 @@ export function buildImageStudioShell(): HTMLDivElement {
     button('Export image', 'export', 'primary'),
   );
 
+  const fullscreenButton = button('⛶', 'toggle-fullscreen');
+  fullscreenButton.className = 'ie-fullscreen-button';
+  fullscreenButton.setAttribute('aria-label', 'Enter fullscreen');
+  fullscreenButton.title = 'Enter fullscreen';
+
   const status = createElement('div', 'ie-status-wrap', {
+    'data-role': 'tabs-status',
     role: 'status',
     'aria-live': 'assertive',
     'aria-atomic': 'true',
@@ -184,7 +196,12 @@ export function buildImageStudioShell(): HTMLDivElement {
 
   statusText.textContent = 'Ready';
 
-  status.append(loader, statusText);
+  const documentInfo = createElement('span', 'ie-tabs-document-info', {
+    'data-role': 'document-info',
+  });
+  documentInfo.textContent = 'No image open';
+
+  status.append(loader, statusText, documentInfo);
 
   const fileInput = createElement('input', '', {
     type: 'file',
@@ -206,7 +223,7 @@ export function buildImageStudioShell(): HTMLDivElement {
   header.append(
     brand,
     actions,
-    status,
+    fullscreenButton,
     fileInput,
     projectInput,
   );
@@ -216,6 +233,8 @@ export function buildImageStudioShell(): HTMLDivElement {
     'data-role': 'tabs',
     'aria-label': 'Editor tools',
   });
+
+  tabs.append(status);
 
   // Left sidebar
   const leftSidebar = createElement('aside', 'ie-sidebar left', {
@@ -307,11 +326,11 @@ export function buildImageStudioShell(): HTMLDivElement {
     section('Masks', [
       maskTools,
       maskLabel,
-      field('Size', brushSize),
-      field('Hardness', brushHardness),
-      field('Opacity', brushOpacity),
-      field('Flow', brushFlow),
-      field('Feather', feather),
+      field('Size', brushSize, '', 'brush-value', '32 px'),
+      field('Hardness', brushHardness, '', 'brush-hardness-value', '80%'),
+      field('Opacity', brushOpacity, '', 'brush-opacity-value', '100%'),
+      field('Flow', brushFlow, '', 'brush-flow-value', '100%'),
+      field('Feather', feather, '', 'mask-feather-value', '0 px'),
       buttonRow(button('Add mask', 'add-mask'), button('Remove', 'remove-mask')),
       maskLayers,
       buttonRow(button('Enable tool', 'toggle-brush'), button('Erase', 'toggle-mask-erase')),
@@ -394,17 +413,11 @@ export function buildImageStudioShell(): HTMLDivElement {
 
   const toolbar = createElement('div', 'ie-workspace-toolbar');
 
-  const documentInfo = createElement('span', '', {
-    'data-role': 'document-info',
-  });
-
-  documentInfo.textContent = 'No image open';
-
   const renderInfo = createElement('span', '', {
     'data-role': 'render-info',
   });
 
-  toolbar.append(documentInfo, renderInfo);
+  toolbar.append(renderInfo);
 
   const canvasScroll = createElement('div', 'ie-canvas-scroll', {
     'data-role': 'canvas-scroll',
