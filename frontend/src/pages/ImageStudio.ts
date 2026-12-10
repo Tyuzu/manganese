@@ -1,26 +1,5 @@
 import '../../css/imagestudio.css';
 
-/* image-editor.ts
- *
- * Self-contained browser image editor.
- *
- * Includes:
- * - OffscreenCanvas rendering in a Web Worker
- * - Tiled pixel processing
- * - Cancellation of superseded worker jobs
- * - Optional WebGL2 preview colour adjustments
- * - Zoom-aware preview resolution
- * - LRU preview cache and worker geometry-stage cache
- * - IndexedDB document autosave
- * - Multiple open documents
- * - Portable JSON project export/import
- * - PNG, JPEG, WebP and AVIF export
- * - Crop, rotate, flip, colour adjustments, blur and vignette
- * - Optional painted adjustment mask
- *
- * No framework or third-party dependencies.
- */
-
 import {
   DEFAULT_FILTERS,
   type EditorDocument,
@@ -59,6 +38,13 @@ import {
 } from './image-studio/project';
 import ExifReader from 'exifreader';
 import { EditHistory } from './image-studio/history';
+import {
+  activeMaskLayer as getActiveMaskLayer,
+} from './image-studio/masks';
+import {
+  applyCanvasTransform as applyCanvasTransformExternal,
+} from './image-studio/presentation';
+import { mergeAdjustmentFilters as mergedAdjustmentFilters } from './image-studio/adjustments';
 
 export function createImageEditorPage(): HTMLDivElement {
   const root = buildImageStudioShell();
@@ -290,24 +276,6 @@ export function createImageEditorPage(): HTMLDivElement {
     }
   }
 
-  function mergedAdjustmentFilters(doc: EditorDocument): FilterState {
-    const result = { ...doc.filters };
-
-    for (const layer of doc.adjustmentLayers) {
-      if (!layer.enabled) continue;
-
-      for (const key of Object.keys(result) as Array<keyof FilterState>) {
-        result[key] = result[key] + layer.filters[key];
-
-        if (key === 'blur') result[key] = clamp(result[key], 0, 20);
-        else if (key === 'vignette') result[key] = clamp(result[key], 0, 100);
-        else result[key] = clamp(result[key], -100, 100);
-      }
-    }
-
-    return result;
-  }
-
   function adjustmentListElement(): HTMLDivElement {
     return query<HTMLDivElement>('[data-role="adjustment-list"]');
   }
@@ -394,7 +362,7 @@ export function createImageEditorPage(): HTMLDivElement {
     query<HTMLElement>('[data-role="zoom-value"]').textContent =
       Math.round(doc.zoom * 100) + "%";
 
-    applyCanvasTransform(doc);
+    applyCanvasTransformExternal(doc, canvas, overlayCanvas, canvasFrame);
 
     query<HTMLInputElement>('[data-role="brush-size"]').value =
       String(doc.brushSize);
@@ -415,7 +383,7 @@ export function createImageEditorPage(): HTMLDivElement {
     flow.value = String(doc.brushFlow);
     query<HTMLElement>('[data-role="brush-flow-value"]').textContent = doc.brushFlow + '%';
     const feather = query<HTMLInputElement>('[data-role="mask-feather"]');
-    const activeLayer = activeMaskLayer();
+    const activeLayer = getActiveMaskLayer(doc);
     feather.value = String(activeLayer?.feather || 0);
     query<HTMLElement>('[data-role="mask-feather-value"]').textContent = (activeLayer?.feather || 0) + ' px';
 
