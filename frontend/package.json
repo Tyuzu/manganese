@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
-    "build:analyze": "npm run build && node scripts/check-budgets.mjs",
+    "build:analyze": "tsc && vite build --mode analyze && node scripts/check-budgets.mjs",
     "analyze": "npm run build:analyze",
     "preview": "vite preview",
     "test": "vitest run",
@@ -14,7 +14,6 @@
   },
   "dependencies": {
     "exifreader": "^4.57.0",
-    "jspdf": "^4.2.1",
     "terser": "^5.51.2",
     "tesseract.js": "^7.0.0",
     "vite": "^8.3.4"

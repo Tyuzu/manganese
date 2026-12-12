@@ -1,5 +1,9 @@
 import '../../css/imagestudio.css';
 
+async function importRemote<T>(url: string): Promise<T> {
+  return await import(/* @vite-ignore */ url);
+}
+
 import {
   DEFAULT_FILTERS,
   type EditorDocument,
@@ -966,7 +970,7 @@ export function createImageEditorPage(): HTMLDivElement {
       setStatus("Preparing full-resolution export…");
       const result = await exportImageWithRenderer(doc, renderer, mime === 'application/pdf' ? 'image/png' : mime, quality, setStatus);
       if (mime === 'application/pdf') {
-        const { jsPDF } = await import('jspdf');
+        const { jsPDF } = await importRemote<any>('https://esm.sh/jspdf@4.2.1');
         const pdf = new jsPDF({ orientation: result.width >= result.height ? 'landscape' : 'portrait', unit: 'px', format: [result.width, result.height], hotfixes: ['px_scaling'] });
         if (!result.blob) throw new Error('Could not prepare PDF image');
         const dataUrl = await new Promise<string>((resolve, reject) => { const reader = new FileReader(); reader.onload = () => resolve(String(reader.result)); reader.onerror = () => reject(reader.error); reader.readAsDataURL(result.blob!); });

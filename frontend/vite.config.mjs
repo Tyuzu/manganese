@@ -2,7 +2,7 @@ import { defineConfig } from 'vite';
 import mkcert from 'vite-plugin-mkcert';
 import { visualizer } from 'rollup-plugin-visualizer';
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   test: {
     environment: 'jsdom',
     globals: true,
@@ -11,13 +11,15 @@ export default defineConfig({
   },
   plugins: [
     mkcert(),
-    visualizer({
-      filename: 'dist/bundle-analysis.html',
-      template: 'treemap',
-      gzipSize: true,
-      brotliSize: true,
-      emitFile: false,
-    }),
+    ...(mode === 'analyze'
+      ? [visualizer({
+          filename: 'dist/bundle-analysis.html',
+          template: 'treemap',
+          gzipSize: true,
+          brotliSize: true,
+          emitFile: false,
+        })]
+      : []),
   ],
   server: {
     host: '0.0.0.0',
@@ -37,7 +39,9 @@ export default defineConfig({
   },
   build: {
     minify: 'terser',
-    chunkSizeWarningLimit: 200,
+    // Large engine bundles are intentionally lazy-loaded. 450 KiB keeps the
+    // warning useful for accidental main-bundle growth without flagging those engines.
+    chunkSizeWarningLimit: 450,
     terserOptions: {
       compress: {
         passes: 2,
@@ -66,13 +70,22 @@ export default defineConfig({
           if (normalizedId.includes('/jspdf/dist/polyfills')) return 'jspdf-polyfills';
           if (normalizedId.includes('/jspdf/dist/jspdf')) return 'jspdf-core';
 
-          if (normalizedId.includes('tesseract.js')) return 'tesseract';
-          if (normalizedId.includes('html2canvas')) return 'html2canvas';
-          if (normalizedId.includes('dompurify')) return 'dompurify';
+          if (normalizedId.includes('/html2canvas/')) return 'html2canvas';
+          if (normalizedId.includes('/dompurify/')) return 'dompurify';
+          if (normalizedId.includes('/canvg/')) return 'pdf-canvg';
+          if (normalizedId.includes('/fast-png/')) return 'pdf-fast-png';
+          if (normalizedId.includes('/fflate/')) return 'pdf-fflate';
+          if (normalizedId.includes('/iobuffer/')) return 'pdf-iobuffer';
+          if (normalizedId.includes('/pako/')) return 'pdf-pako';
+          if (normalizedId.includes('/rgbcolor/')) return 'pdf-rgbcolor';
+          if (normalizedId.includes('/core-js/')) return 'pdf-core-js';
+
+          if (normalizedId.includes('/tesseract.js-core/')) return 'tesseract-core';
+          if (normalizedId.includes('/tesseract.js/')) return 'tesseract';
 
           return 'vendor';
         },
       },
     },
   },
-});
+}));
