@@ -447,6 +447,12 @@ export function createImageEditorPage(): HTMLDivElement {
     query<HTMLInputElement>('[data-role="text-shadow"]').value = String(doc.textShadow);
     query<HTMLInputElement>('[data-role="text"]').value = doc.text;
     drawHistogram();
+
+    const activeCrop = doc.crop || { x: 0, y: 0, width: doc.width, height: doc.height };
+    query<HTMLInputElement>('[data-role="crop-x"]').value = String(activeCrop.x);
+    query<HTMLInputElement>('[data-role="crop-y"]').value = String(activeCrop.y);
+    query<HTMLInputElement>('[data-role="crop-width"]').value = String(activeCrop.width);
+    query<HTMLInputElement>('[data-role="crop-height"]').value = String(activeCrop.height);
   }
 
   function drawHistogram(): void {
@@ -1735,14 +1741,38 @@ export function createImageEditorPage(): HTMLDivElement {
       case "apply-crop-preset":
         if (doc) {
           const preset = query<HTMLSelectElement>('[data-role="crop-preset"]').value;
-          if (preset !== 'free') {
-            const [w, h] = preset.split(':').map(Number);
-            const current = getGeometry(doc);
-            const scale = Math.min(current.width / w, current.height / h);
-            const width = Math.round(w * scale); const height = Math.round(h * scale);
-            doc.crop = { x: Math.max(0, Math.round((current.width-width)/2)), y: Math.max(0, Math.round((current.height-height)/2)), width: Math.min(width,current.width), height: Math.min(height,current.height) };
-            resizeMaskCanvas(doc, true); updateRevision(doc); updateControls(); setStatus('Crop ratio applied: ' + preset);
+          if (preset === 'free') {
+            setStatus('Free crop ratio selected');
+            return;
           }
+
+          const [targetWidth, targetHeight] = preset.split(':').map(Number);
+          const base = doc.crop || { x: 0, y: 0, width: doc.width, height: doc.height };
+          const rotation = normalizedRotation(doc.rotation);
+          const swapped = rotation === 90 || rotation === 270;
+          const sourceTargetWidth = swapped ? targetHeight : targetWidth;
+          const sourceTargetHeight = swapped ? targetWidth : targetHeight;
+
+          let width = base.width;
+          let height = base.height;
+          if (base.width / base.height > sourceTargetWidth / sourceTargetHeight) {
+            width = Math.round(base.height * sourceTargetWidth / sourceTargetHeight);
+          } else {
+            height = Math.round(base.width * sourceTargetHeight / sourceTargetWidth);
+          }
+
+          width = clamp(width, 1, base.width);
+          height = clamp(height, 1, base.height);
+          doc.crop = {
+            x: clamp(base.x + Math.round((base.width - width) / 2), 0, doc.width - width),
+            y: clamp(base.y + Math.round((base.height - height) / 2), 0, doc.height - height),
+            width,
+            height,
+          };
+          resizeMaskCanvas(doc, true);
+          updateRevision(doc);
+          updateControls();
+          setStatus('Crop ratio applied: ' + preset);
         }
         return;
 
