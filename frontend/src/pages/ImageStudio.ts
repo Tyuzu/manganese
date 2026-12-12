@@ -316,6 +316,7 @@ export function createImageEditorPage(): HTMLDivElement {
 
   function updateControls(): void {
     const doc = activeDocument();
+    root.classList.toggle("is-empty", !doc);
 
     const controls = root.querySelectorAll<
       HTMLInputElement
@@ -354,6 +355,11 @@ export function createImageEditorPage(): HTMLDivElement {
       if (value) {
         value.textContent = String(displayed);
       }
+
+      const reset = root.querySelector<HTMLButtonElement>(
+        'button[data-action="reset-filter"][data-filter-key="' + key + '"]'
+      );
+      if (reset) reset.disabled = Number(displayed) === 0;
     }
 
     query<HTMLInputElement>('[data-role="zoom"]').value =
@@ -429,6 +435,49 @@ export function createImageEditorPage(): HTMLDivElement {
       const undo = button.dataset.action === 'undo';
       button.disabled = undo ? !editHistory.canUndo(doc.id) : !editHistory.canRedo(doc.id);
     });
+
+    query<HTMLInputElement>('[data-role="straighten"]').value = String(doc.straighten);
+    for (const role of ['shadows','highlights','blacks','whites','red','green','blue'] as const) {
+      query<HTMLInputElement>(`[data-role="${role}"]`).value = String(doc.tone[role]);
+    }
+    query<HTMLSelectElement>('[data-role="text-font"]').value = doc.textFont;
+    query<HTMLInputElement>('[data-role="text-color"]').value = doc.textColor;
+    query<HTMLInputElement>('[data-role="text-opacity"]').value = String(doc.textOpacity);
+    query<HTMLInputElement>('[data-role="text-stroke"]').value = String(doc.textStroke);
+    query<HTMLInputElement>('[data-role="text-shadow"]').value = String(doc.textShadow);
+    query<HTMLInputElement>('[data-role="text"]').value = doc.text;
+    drawHistogram();
+  }
+
+  function drawHistogram(): void {
+    const histogramCanvas = root.querySelector<HTMLCanvasElement>('[data-role="histogram"]');
+    const ctx = histogramCanvas?.getContext('2d');
+    if (!histogramCanvas || !ctx) return;
+
+    ctx.fillStyle = '#111827';
+    ctx.fillRect(0, 0, histogramCanvas.width, histogramCanvas.height);
+    if (!canvas.width || !canvas.height) return;
+
+    const temp = document.createElement('canvas');
+    temp.width = 128; temp.height = 128;
+    const tempCtx = temp.getContext('2d', { willReadFrequently: true });
+    if (!tempCtx) return;
+
+    tempCtx.drawImage(canvas, 0, 0, temp.width, temp.height);
+    let pixels: Uint8ClampedArray;
+    try { pixels = tempCtx.getImageData(0, 0, temp.width, temp.height).data; } catch { return; }
+
+    const bins = new Uint32Array(256);
+    for (let i = 0; i < pixels.length; i += 4) {
+      bins[Math.round(pixels[i] * 0.2126 + pixels[i + 1] * 0.7152 + pixels[i + 2] * 0.0722)]++;
+    }
+
+    const max = Math.max(...bins);
+    ctx.fillStyle = 'rgba(180,190,205,0.85)';
+    for (let i = 0; i < 256; i++) {
+      const height = max ? bins[i] / max * (histogramCanvas.height - 8) : 0;
+      ctx.fillRect(i / 256 * histogramCanvas.width, histogramCanvas.height - height, histogramCanvas.width / 256 + 1, height);
+    }
   }
 
   function updateMaskOverlay(doc: EditorDocument): void {
@@ -556,6 +605,13 @@ export function createImageEditorPage(): HTMLDivElement {
             maskEnabled: doc.maskEnabled,
             isExport: false,
             text: doc.text,
+            tone: doc.tone,
+            textFont: doc.textFont,
+            textColor: doc.textColor,
+            textOpacity: doc.textOpacity,
+            textStroke: doc.textStroke,
+            textShadow: doc.textShadow,
+            comparison: doc.comparison,
           },
           maskBitmap
         );
@@ -1281,6 +1337,15 @@ export function createImageEditorPage(): HTMLDivElement {
     doc.zoom = 1;
     doc.panX = 0;
     doc.panY = 0;
+    doc.straighten = 0;
+    doc.tone = { shadows: 0, highlights: 0, blacks: 0, whites: 0, red: 0, green: 0, blue: 0 };
+    doc.text = '';
+    doc.textFont = 'Inter';
+    doc.textColor = '#ffffff';
+    doc.textOpacity = 100;
+    doc.textStroke = 0;
+    doc.textShadow = 0;
+    doc.comparison = 'none';
 
     updateRevision(doc);
     updateControls();
@@ -1700,8 +1765,96 @@ export function createImageEditorPage(): HTMLDivElement {
         setStatus(`${side === "left" ? "Left" : "Right"} sidebar ${collapsed ? "minimized" : "expanded"}`);
         return;
       }
+
+      case "crop-shortcut":
+        query<HTMLInputElement>('[data-role="crop-x"]')?.focus();
+        return;
+
+      case "apply-template":
+        if (doc) {
+          const value = query<HTMLSelectElement>('[data-role="template-select"]').value;
+          const sizes: Record<string, [number, number]> = {
+            'instagram-square': [1080, 1080], 'instagram-story': [1080, 1920],
+            'facebook-post': [1200, 630], 'youtube-thumbnail': [1280, 720],
+            'a4-print': [2480, 3508], 'letter-print': [2550, 3300],
+          };
+          const size = sizes[value];
+          if (!size) { setStatus("Choose a template first"); return; }
+          const targetRatio = size[0] / size[1];
+          const sourceRatio = doc.width / doc.height;
+          let width = doc.width;
+          let height = doc.height;
+          if (sourceRatio > targetRatio) width = Math.round(doc.height * targetRatio);
+          else height = Math.round(doc.width / targetRatio);
+          doc.crop = { x: Math.round((doc.width - width) / 2), y: Math.round((doc.height - height) / 2), width, height };
+          resizeMaskCanvas(doc, true);
+          updateRevision(doc); updateControls(); setStatus("Canvas template applied: " + size[0] + " × " + size[1]);
+        }
+        return;
+
+      case "reset-template":
+        if (doc) { doc.crop = null; resizeMaskCanvas(doc, true); updateRevision(doc); updateControls(); setStatus("Template crop reset"); }
+        return;
+
+      case "hold-original":
+        if (doc) { doc.comparison = doc.comparison === 'hold' ? 'none' : 'hold'; updateRevision(doc); setStatus(doc.comparison === 'hold' ? 'Original held' : 'Original released'); }
+        return;
+
+      case "toggle-comparison":
+        if (doc) { doc.comparison = doc.comparison === 'split' ? 'none' : 'split'; updateRevision(doc); setStatus(doc.comparison === 'split' ? 'Split comparison enabled' : 'Split comparison disabled'); }
+        return;
     }
   }
+
+  root.addEventListener("click", (event) => {
+    const target = event.target as HTMLElement;
+    const button = target.closest<HTMLButtonElement>("button[data-action]");
+    if (!button) return;
+
+    if (button.dataset.action === "reset-filter") {
+      const doc = activeDocument();
+      const key = button.dataset.filterKey as keyof FilterState | undefined;
+      if (!doc || !key) return;
+
+      const selected = doc.adjustmentLayers.find((layer) => layer.id === selectedAdjustmentId);
+      if (selected) selected.filters[key] = 0;
+      else doc.filters[key] = 0;
+
+      updateRevision(doc);
+      updateControls();
+      setStatus((selected ? selected.name : "Base adjustments") + " · " + key + " reset");
+      return;
+    }
+
+    handleAction(button.dataset.action || "");
+  });
+
+  filterControls.addEventListener("input", (event) => {
+    const target = event.target as HTMLInputElement;
+    if (!target.matches("[data-filter]")) return;
+
+    const doc = activeDocument();
+    if (!doc) return;
+
+    const key = target.dataset.filter as keyof FilterState;
+    const value = Number(target.value);
+    const selected = doc.adjustmentLayers.find((layer) => layer.id === selectedAdjustmentId);
+
+    if (selected) selected.filters[key] = value;
+    else doc.filters[key] = value;
+
+    const valueLabel = root.querySelector<HTMLElement>(
+      '[data-filter-value="' + key + '"]'
+    );
+    if (valueLabel) valueLabel.textContent = String(value);
+
+    const reset = root.querySelector<HTMLButtonElement>(
+      'button[data-action="reset-filter"][data-filter-key="' + key + '"]'
+    );
+    if (reset) reset.disabled = Number(value) === 0;
+
+    updateRevision(doc);
+  });
 
   window.addEventListener("keydown", (event) => {
     const modifier = event.ctrlKey || event.metaKey;
@@ -1757,6 +1910,43 @@ export function createImageEditorPage(): HTMLDivElement {
     }
 
     savedProjects.value = "";
+  });
+
+  const landingFileInput = query<HTMLInputElement>('[data-role="landing-file-input"]');
+
+  landingFileInput.addEventListener("change", () => {
+    if (landingFileInput.files?.length) {
+      void openImageFiles(landingFileInput.files);
+    }
+    landingFileInput.value = "";
+  });
+
+  emptyState.addEventListener("dragenter", (event) => {
+    event.preventDefault();
+  });
+
+  emptyState.addEventListener("dragover", (event) => {
+    event.preventDefault();
+    emptyState.classList.add("is-drag-over");
+  });
+
+  emptyState.addEventListener("dragleave", () => {
+    emptyState.classList.remove("is-drag-over");
+  });
+
+  emptyState.addEventListener("drop", (event) => {
+    event.preventDefault();
+    emptyState.classList.remove("is-drag-over");
+    if (event.dataTransfer?.files.length) {
+      void openImageFiles(event.dataTransfer.files);
+    }
+  });
+
+  window.addEventListener("paste", (event) => {
+    if (activeDocument()) return;
+    const files = Array.from(event.clipboardData?.files || [])
+      .filter((file) => file.type.startsWith("image/"));
+    if (files.length) void openImageFiles(files);
   });
 
   query<HTMLElement>('[data-role="mask-layers"]').addEventListener('click', (event) => {
@@ -1819,6 +2009,30 @@ export function createImageEditorPage(): HTMLDivElement {
     }
   );
 
+  query<HTMLSelectElement>('[data-role="text-font"]').addEventListener("change", (event) => {
+    const doc = activeDocument(); if (!doc) return;
+    doc.textFont = (event.target as HTMLSelectElement).value;
+    updateRevision(doc);
+  });
+
+  query<HTMLInputElement>('[data-role="text-color"]').addEventListener("input", (event) => {
+    const doc = activeDocument(); if (!doc) return;
+    doc.textColor = (event.target as HTMLInputElement).value;
+    updateRevision(doc);
+  });
+
+  for (const [role, property] of [
+    ['text-opacity', 'textOpacity'],
+    ['text-stroke', 'textStroke'],
+    ['text-shadow', 'textShadow'],
+  ] as const) {
+    query<HTMLInputElement>(`[data-role="${role}"]`).addEventListener("input", (event) => {
+      const doc = activeDocument(); if (!doc) return;
+      doc[property] = Number((event.target as HTMLInputElement).value);
+      updateRevision(doc);
+    });
+  }
+
   query<HTMLInputElement>('[data-role="quality"]').addEventListener(
     "input",
     (event) => {
@@ -1830,34 +2044,9 @@ export function createImageEditorPage(): HTMLDivElement {
   );
 
   async function restoreRecentProjects(): Promise<void> {
-    try {
-      const records = await database.all();
-
-      records.sort((a, b) => b.updatedAt - a.updatedAt);
-
-      /*
-       * Restore only the most recent three documents automatically.
-       * Older projects remain available in the Saved projects selector.
-       */
-      for (const record of records.slice(0, 3)) {
-        if (documents.has(record.id)) continue;
-
-        const doc = await createDocumentFromBlob(
-          record.source,
-          record.name,
-          record.state,
-          record.mask
-        );
-
-        await registerDocument(doc);
-      }
-
-      if (records.length) {
-        setStatus("Recent projects restored");
-      }
-    } catch {
-      setStatus("Local project storage unavailable");
-    }
+    // Saved projects remain available in the selector, but are not opened
+    // automatically so the landing screen stays lean on every load.
+    await refreshSavedProjects();
   }
 
   function dispose(): void {

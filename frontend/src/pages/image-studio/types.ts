@@ -65,6 +65,14 @@ export type ProjectState = {
   maskTool: MaskTool;
   activeMaskId: string;
   maskLayers: Array<{ id: string; name: string; enabled: boolean; inverted: boolean; feather: number }>;
+  straighten: number;
+  tone: { shadows: number; highlights: number; blacks: number; whites: number; red: number; green: number; blue: number };
+  textFont: string;
+  textColor: string;
+  textOpacity: number;
+  textStroke: number;
+  textShadow: number;
+  comparison: 'none' | 'hold' | 'split';
 
 };
 

@@ -319,7 +319,8 @@ async function processPixels(canvas, ctx, message, maskCanvas, useGpu) {
   const filters = message.filters || {};
   const selective = !!message.maskEnabled && !!maskCanvas;
 
-  if (useGpu && !selective) {
+  const useTone = Object.values(message.tone || {}).some((value) => Number(value) !== 0);
+  if (useGpu && !selective && !useTone) {
     const success = applyWebGL2(canvas, ctx, width, height, filters);
     if (success) return;
   }
@@ -330,6 +331,15 @@ async function processPixels(canvas, ctx, message, maskCanvas, useGpu) {
   const exposure = Math.pow(2, (filters.exposure || 0) / 100);
   const temperature = (filters.temperature || 0) * 0.6;
   const vignette = (filters.vignette || 0) / 100;
+
+  const tone = message.tone || {};
+  const shadows = Number(tone.shadows || 0) / 100;
+  const highlights = Number(tone.highlights || 0) / 100;
+  const blacks = Number(tone.blacks || 0) / 100;
+  const whites = Number(tone.whites || 0) / 100;
+  const red = Number(tone.red || 0) / 100;
+  const green = Number(tone.green || 0) / 100;
+  const blue = Number(tone.blue || 0) / 100;
 
   for (let top = 0; top < height; top += TILE_ROWS) {
     if (cancelledJobs.has(message.id)) return;
@@ -389,9 +399,33 @@ async function processPixels(canvas, ctx, message, maskCanvas, useGpu) {
           b *= factor;
         }
 
-        data[i] = clamp(originalR + (r - originalR) * amount, 0, 255);
-        data[i + 1] = clamp(originalG + (g - originalG) * amount, 0, 255);
-        data[i + 2] = clamp(originalB + (b - originalB) * amount, 0, 255);
+        if (shadows !== 0 || highlights !== 0 || blacks !== 0 || whites !== 0) {
+          const lum = clamp((r + g + b) / 765, 0, 1);
+          r += shadows * (1 - lum) * 255;
+          g += shadows * (1 - lum) * 255;
+          b += shadows * (1 - lum) * 255;
+          r += highlights * lum * 255;
+          g += highlights * lum * 255;
+          b += highlights * lum * 255;
+          r -= blacks * 255 * (1 - lum);
+          g -= blacks * 255 * (1 - lum);
+          b -= blacks * 255 * (1 - lum);
+          r += whites * 255 * lum;
+          g += whites * 255 * lum;
+          b += whites * 255 * lum;
+        }
+
+        r += red * 255;
+        g += green * 255;
+        b += blue * 255;
+
+        r = clamp(originalR + (r - originalR) * amount, 0, 255);
+        g = clamp(originalG + (g - originalG) * amount, 0, 255);
+        b = clamp(originalB + (b - originalB) * amount, 0, 255);
+
+        data[i] = clamp((amount * 255) * amount + (1 - amount) * r, 0, 255);
+        data[i + 1] = clamp((amount * 255) * amount + (1 - amount) * g, 0, 255);
+        data[i + 2] = clamp((amount * 255) * amount + (1 - amount) * b, 0, 255);
       }
     }
 
@@ -468,7 +502,18 @@ async function runRender(message) {
       !message.maskEnabled &&
       Math.max(width, height) <= 2048;
 
-    await processPixels(canvas, ctx, message, maskCanvas, useGpu);
+    if (message.comparison !== "hold") {
+      await processPixels(canvas, ctx, message, maskCanvas, useGpu);
+
+      if (message.comparison === "split") {
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(0, 0, width / 2, height);
+        ctx.clip();
+        ctx.drawImage(base, 0, 0);
+        ctx.restore();
+      }
+    }
 
     if (cancelledJobs.has(message.id)) {
       self.postMessage({ id: message.id, cancelled: true });
@@ -479,13 +524,28 @@ async function runRender(message) {
 
     if (text) {
       ctx.save();
-      ctx.font = "bold " + Math.max(16, Math.round(width * 0.035)) + "px sans-serif";
+      const font = String(message.textFont || "Inter").replace(/["']/g, "");
+      const fontSize = Math.max(16, Math.round(width * 0.035));
+      ctx.font = "bold " + fontSize + "px \"" + font + "\", sans-serif";
       ctx.textAlign = "center";
       ctx.textBaseline = "bottom";
-      ctx.fillStyle = "rgba(255,255,255,0.92)";
-      ctx.shadowColor = "rgba(0,0,0,0.6)";
-      ctx.shadowBlur = Math.max(2, width * 0.004);
-      ctx.fillText(text, width / 2, height - Math.max(18, height * 0.035));
+      const opacity = clamp(Number(message.textOpacity ?? 100) / 100, 0, 1);
+      const textHex = String(message.textColor || "#ffffff").replace('#','');
+      const textValue = parseInt(textHex.length === 3 ? textHex.split('').map((char) => char + char).join('') : textHex, 16);
+      ctx.fillStyle = Number.isFinite(textValue)
+        ? 'rgba(' + ((textValue >> 16) & 255) + ',' + ((textValue >> 8) & 255) + ',' + (textValue & 255) + ',' + opacity + ')'
+        : 'rgba(255,255,255,' + opacity + ')';
+      ctx.shadowColor = "rgba(0,0,0," + clamp(Number(message.textShadow || 0) / 40 * 0.8, 0, 0.8) + ")";
+      ctx.shadowBlur = Number(message.textShadow || 0) * width / 1000;
+      const x = width / 2;
+      const y = height - Math.max(18, height * 0.035);
+      const stroke = Number(message.textStroke || 0);
+      if (stroke > 0) {
+        ctx.lineWidth = stroke * width / 1000;
+        ctx.strokeStyle = "rgba(0,0,0," + opacity + ")";
+        ctx.strokeText(text, x, y);
+      }
+      ctx.fillText(text, x, y);
       ctx.restore();
     }
 
@@ -864,6 +924,22 @@ export function stateFromDocument(doc: EditorDocument): ProjectState {
     })),
     maskEnabled: doc.maskEnabled,
     text: doc.text,
+    straighten: doc.straighten,
+    tone: {
+      shadows: doc.tone.shadows ?? 0,
+      highlights: doc.tone.highlights ?? 0,
+      blacks: doc.tone.blacks ?? 0,
+      whites: doc.tone.whites ?? 0,
+      red: doc.tone.red ?? 0,
+      green: doc.tone.green ?? 0,
+      blue: doc.tone.blue ?? 0,
+    },
+    textFont: doc.textFont,
+    textColor: doc.textColor,
+    textOpacity: doc.textOpacity,
+    textStroke: doc.textStroke,
+    textShadow: doc.textShadow,
+    comparison: doc.comparison,
   };
 }
 
@@ -1021,6 +1097,15 @@ export async function renderFallback(
   const filters = doc.filters;
   const tileRows = 128;
 
+  const tone = doc.tone || { shadows: 0, highlights: 0, blacks: 0, whites: 0, red: 0, green: 0, blue: 0 };
+  const shadows = Number(tone.shadows || 0) / 100;
+  const highlights = Number(tone.highlights || 0) / 100;
+  const blacks = Number(tone.blacks || 0) / 100;
+  const whites = Number(tone.whites || 0) / 100;
+  const red = Number(tone.red || 0) / 100;
+  const green = Number(tone.green || 0) / 100;
+  const blue = Number(tone.blue || 0) / 100;
+
   for (let top = 0; top < height; top += tileRows) {
     const tileHeight = Math.min(tileRows, height - top);
     const image = ctx.getImageData(0, top, width, tileHeight);
@@ -1080,9 +1165,29 @@ export async function renderFallback(
           b *= factor;
         }
 
-        data[i] = clamp(originalR + (r - originalR) * amount, 0, 255);
-        data[i + 1] = clamp(originalG + (g - originalG) * amount, 0, 255);
-        data[i + 2] = clamp(originalB + (b - originalB) * amount, 0, 255);
+        if (shadows !== 0 || highlights !== 0 || blacks !== 0 || whites !== 0) {
+          const lum = clamp((r + g + b) / 765, 0, 1);
+          r += shadows * (1 - lum) * 255;
+          g += shadows * (1 - lum) * 255;
+          b += shadows * (1 - lum) * 255;
+          r += highlights * lum * 255;
+          g += highlights * lum * 255;
+          b += highlights * lum * 255;
+          r -= blacks * 255 * (1 - lum);
+          g -= blacks * 255 * (1 - lum);
+          b -= blacks * 255 * (1 - lum);
+          r += whites * 255 * lum;
+          g += whites * 255 * lum;
+          b += whites * 255 * lum;
+        }
+
+        r += red * 255;
+        g += green * 255;
+        b += blue * 255;
+
+        data[i] = clamp(r, 0, 255);
+        data[i + 1] = clamp(g, 0, 255);
+        data[i + 2] = clamp(b, 0, 255);
       }
     }
 
@@ -1095,13 +1200,27 @@ export async function renderFallback(
 
   if (doc.text.trim()) {
     ctx.save();
-    ctx.font = "bold " + Math.max(16, Math.round(width * 0.035)) + "px sans-serif";
+    const font = String(doc.textFont || "Inter").replace(/["']/g, "");
+    ctx.font = "bold " + Math.max(16, Math.round(width * 0.035)) + "px \"" + font + "\", sans-serif";
     ctx.textAlign = "center";
     ctx.textBaseline = "bottom";
-    ctx.fillStyle = "rgba(255,255,255,0.92)";
-    ctx.shadowColor = "rgba(0,0,0,0.6)";
-    ctx.shadowBlur = Math.max(2, width * 0.004);
-    ctx.fillText(doc.text, width / 2, height - Math.max(18, height * 0.035));
+    const opacity = clamp(Number(doc.textOpacity ?? 100) / 100, 0, 1);
+    const textHex = String(doc.textColor || "#ffffff").replace('#','');
+    const textValue = parseInt(textHex.length === 3 ? textHex.split('').map((char) => char + char).join('') : textHex, 16);
+    ctx.fillStyle = Number.isFinite(textValue)
+      ? 'rgba(' + ((textValue >> 16) & 255) + ',' + ((textValue >> 8) & 255) + ',' + (textValue & 255) + ',' + opacity + ')'
+      : 'rgba(255,255,255,' + opacity + ')';
+    ctx.shadowColor = "rgba(0,0,0," + clamp(Number(doc.textShadow || 0) / 40 * 0.8, 0, 0.8) + ")";
+    ctx.shadowBlur = Number(doc.textShadow || 0) * width / 1000;
+    const x = width / 2;
+    const y = height - Math.max(18, height * 0.035);
+    const stroke = Number(doc.textStroke || 0);
+    if (stroke > 0) {
+      ctx.lineWidth = stroke * width / 1000;
+      ctx.strokeStyle = "rgba(0,0,0," + opacity + ")";
+      ctx.strokeText(doc.text, x, y);
+    }
+    ctx.fillText(doc.text, x, y);
     ctx.restore();
   }
 
@@ -1170,6 +1289,22 @@ export function createDefaultProjectState(doc: Pick<ProjectState, 'id' | 'name' 
     ],
     maskEnabled: !!state?.maskEnabled,
     text: state?.text ?? "",
+    straighten: state?.straighten ?? 0,
+    tone: {
+      shadows: state?.tone?.shadows ?? 0,
+      highlights: state?.tone?.highlights ?? 0,
+      blacks: state?.tone?.blacks ?? 0,
+      whites: state?.tone?.whites ?? 0,
+      red: state?.tone?.red ?? 0,
+      green: state?.tone?.green ?? 0,
+      blue: state?.tone?.blue ?? 0,
+    },
+    textFont: state?.textFont ?? "sans-serif",
+    textColor: state?.textColor ?? "#ffffff",
+    textOpacity: clamp(state?.textOpacity ?? 100, 0, 100),
+    textStroke: state?.textStroke ?? 0,
+    textShadow: state?.textShadow ?? 0,
+    comparison: state?.comparison ?? "none",
   };
 }
 

@@ -108,7 +108,7 @@ const buttonRow = (
 };
 
 export function buildImageStudioShell(): HTMLDivElement {
-  const root = createElement('div', 'image-studio');
+  const root = createElement('div', 'image-studio is-empty');
 
   // Header
   const header = createElement('header', 'ie-topbar');
@@ -440,13 +440,21 @@ export function buildImageStudioShell(): HTMLDivElement {
   });
 
   const emptyTitle = createElement('strong');
-  emptyTitle.textContent = 'Open an image to begin';
+  emptyTitle.textContent = 'Upload an image to begin';
 
   const emptyDescription = createElement('p');
   emptyDescription.textContent =
-    'Your original image remains unchanged. Drag and drop an image here, paste from the clipboard, or use Open image.';
+    'Choose an image or drag and drop it here.';
 
-  emptyState.append(emptyTitle, emptyDescription);
+  const landingFileInput = createElement('input', 'ie-upload-input', {
+    type: 'file',
+    accept: 'image/*',
+    multiple: '',
+    'data-role': 'landing-file-input',
+    'aria-label': 'Upload image',
+  });
+
+  emptyState.append(emptyTitle, emptyDescription, landingFileInput);
 
   const canvasFrame = createElement('div', 'ie-canvas-frame', {
     'data-role': 'canvas-frame',
@@ -646,6 +654,16 @@ export function buildFilterControls(
     value.textContent = '0';
 
     header.append(title, value);
+
+    const reset = createElement('button', 'ie-filter-reset', {
+      type: 'button',
+      'data-action': 'reset-filter',
+      'data-filter-key': definition.key,
+      'aria-label': 'Reset ' + definition.label,
+      title: 'Reset ' + definition.label,
+    });
+    reset.textContent = '↺';
+    header.append(reset);
 
     const input = rangeControl(
       '',

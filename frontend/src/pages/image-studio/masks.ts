@@ -6,7 +6,7 @@ export function activeMaskLayer(doc: EditorDocument): MaskLayer | null {
     || null;
 }
 
-export function snapshotMaskLayer(doc: EditorDocument, layer: MaskLayer): void {
+export function snapshotMaskLayer(layer: MaskLayer): void {
   const snapshot = document.createElement('canvas');
   snapshot.width = layer.canvas.width;
   snapshot.height = layer.canvas.height;
