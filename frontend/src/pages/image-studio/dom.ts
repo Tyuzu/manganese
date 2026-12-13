@@ -588,8 +588,23 @@ export function buildImageStudioShell(): HTMLDivElement {
   );
 
   // Layout
-  const layout = createElement('div', 'ie-layout');
-  layout.append(leftSidebar, workspace, rightSidebar);
+  const mobileSidebarTabs = createElement('div', 'ie-mobile-sidebar-tabs', {
+    role: 'tablist',
+    'aria-label': 'Image sidebar panels',
+  });
+
+  const leftSidebarTab = button('Tools', 'mobile-sidebar-tab-left', 'active');
+  leftSidebarTab.setAttribute('role', 'tab');
+  leftSidebarTab.setAttribute('aria-selected', 'true');
+
+  const rightSidebarTab = button('Adjust', 'mobile-sidebar-tab-right');
+  rightSidebarTab.setAttribute('role', 'tab');
+  rightSidebarTab.setAttribute('aria-selected', 'false');
+
+  mobileSidebarTabs.append(leftSidebarTab, rightSidebarTab);
+
+  const layout = createElement('div', 'ie-layout mobile-tab-left');
+  layout.append(leftSidebar, workspace, mobileSidebarTabs, rightSidebar);
 
   // Footer
   const footer = createElement('footer', 'ie-footer');

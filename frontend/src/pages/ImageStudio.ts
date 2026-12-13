@@ -1863,6 +1863,17 @@ export function createImageEditorPage(): HTMLDivElement {
         const sidebar = root.querySelector<HTMLElement>(`.ie-sidebar.${side}`);
         if (!layout || !sidebar) return;
 
+        if (window.matchMedia("(max-width: 768px)").matches) {
+          layout.classList.remove("mobile-tab-left", "mobile-tab-right");
+          layout.classList.add("mobile-tab-none");
+          root.querySelectorAll<HTMLElement>(".ie-mobile-sidebar-tabs [role='tab']").forEach((tab) => {
+            tab.classList.remove("active");
+            tab.setAttribute("aria-selected", "false");
+          });
+          setStatus(`${side === "left" ? "Tools" : "Adjustments"} panel closed`);
+          return;
+        }
+
         const collapsed = sidebar.classList.toggle("collapsed");
         layout.classList.toggle(`${side}-sidebar-collapsed`, collapsed);
 
@@ -1876,43 +1887,25 @@ export function createImageEditorPage(): HTMLDivElement {
         return;
       }
 
-      case "crop-shortcut":
-        query<HTMLInputElement>('[data-role="crop-x"]')?.focus();
-        return;
+      case "mobile-sidebar-tab-left":
+      case "mobile-sidebar-tab-right": {
+        const side = action === "mobile-sidebar-tab-left" ? "left" : "right";
+        const layout = root.querySelector<HTMLElement>(".ie-layout");
+        if (!layout) return;
 
-      case "apply-template":
-        if (doc) {
-          const value = query<HTMLSelectElement>('[data-role="template-select"]').value;
-          const sizes: Record<string, [number, number]> = {
-            'instagram-square': [1080, 1080], 'instagram-story': [1080, 1920],
-            'facebook-post': [1200, 630], 'youtube-thumbnail': [1280, 720],
-            'a4-print': [2480, 3508], 'letter-print': [2550, 3300],
-          };
-          const size = sizes[value];
-          if (!size) { setStatus("Choose a template first"); return; }
-          const targetRatio = size[0] / size[1];
-          const sourceRatio = doc.width / doc.height;
-          let width = doc.width;
-          let height = doc.height;
-          if (sourceRatio > targetRatio) width = Math.round(doc.height * targetRatio);
-          else height = Math.round(doc.width / targetRatio);
-          doc.crop = { x: Math.round((doc.width - width) / 2), y: Math.round((doc.height - height) / 2), width, height };
-          resizeMaskCanvas(doc, true);
-          updateRevision(doc); updateControls(); setStatus("Canvas template applied: " + size[0] + " × " + size[1]);
-        }
-        return;
+        layout.classList.remove("mobile-tab-left", "mobile-tab-right", "mobile-tab-none");
+        layout.classList.add(`mobile-tab-${side}`);
 
-      case "reset-template":
-        if (doc) { doc.crop = null; resizeMaskCanvas(doc, true); updateRevision(doc); updateControls(); setStatus("Template crop reset"); }
-        return;
+        root.querySelectorAll<HTMLElement>(".ie-mobile-sidebar-tabs [role='tab']").forEach((tab) => {
+          tab.classList.toggle("active", tab.dataset.action === `mobile-sidebar-tab-${side}`);
+          tab.setAttribute("aria-selected", String(tab.dataset.action === `mobile-sidebar-tab-${side}`));
+        });
 
-      case "hold-original":
-        if (doc) { doc.comparison = doc.comparison === 'hold' ? 'none' : 'hold'; updateRevision(doc); setStatus(doc.comparison === 'hold' ? 'Original held' : 'Original released'); }
+        root.querySelector<HTMLElement>(`.ie-sidebar.${side}`)?.classList.remove("collapsed");
+        layout.classList.remove(`${side}-sidebar-collapsed`);
+        setStatus(`${side === "left" ? "Tools" : "Adjustments"} panel selected`);
         return;
-
-      case "toggle-comparison":
-        if (doc) { doc.comparison = doc.comparison === 'split' ? 'none' : 'split'; updateRevision(doc); setStatus(doc.comparison === 'split' ? 'Split comparison enabled' : 'Split comparison disabled'); }
-        return;
+      }
     }
   }
 
@@ -1921,280 +1914,29 @@ export function createImageEditorPage(): HTMLDivElement {
     const button = target.closest<HTMLButtonElement>("button[data-action]");
     if (!button) return;
 
-    if (button.dataset.action === "reset-filter") {
-      const doc = activeDocument();
-      const key = button.dataset.filterKey as keyof FilterState | undefined;
-      if (!doc || !key) return;
+    if (button.disabled) return;
 
-      const selected = doc.adjustmentLayers.find((layer) => layer.id === selectedAdjustmentId);
-      if (selected) selected.filters[key] = 0;
-      else doc.filters[key] = 0;
+    const action = button.dataset.action;
 
-      updateRevision(doc);
-      updateControls();
-      setStatus((selected ? selected.name : "Base adjustments") + " · " + key + " reset");
-      return;
-    }
-
-    handleAction(button.dataset.action || "");
-  });
-
-  filterControls.addEventListener("input", (event) => {
-    const target = event.target as HTMLInputElement;
-    if (!target.matches("[data-filter]")) return;
-
-    const doc = activeDocument();
-    if (!doc) return;
-
-    const key = target.dataset.filter as keyof FilterState;
-    const value = Number(target.value);
-    const selected = doc.adjustmentLayers.find((layer) => layer.id === selectedAdjustmentId);
-
-    if (selected) selected.filters[key] = value;
-    else doc.filters[key] = value;
-
-    const valueLabel = root.querySelector<HTMLElement>(
-      '[data-filter-value="' + key + '"]'
-    );
-    if (valueLabel) valueLabel.textContent = String(value);
-
-    const reset = root.querySelector<HTMLButtonElement>(
-      'button[data-action="reset-filter"][data-filter-key="' + key + '"]'
-    );
-    if (reset) reset.disabled = Number(value) === 0;
-
-    updateRevision(doc);
-  });
-
-  window.addEventListener("keydown", (event) => {
-    const modifier = event.ctrlKey || event.metaKey;
-    if (!modifier) {
-      if (event.key.toLowerCase() === 'v') { brushActive = true; handActive = false; loupeActive = false; updateControls(); }
-      else if (event.key.toLowerCase() === 'h') handleAction('toggle-hand');
-      else if (event.key.toLowerCase() === 'l') handleAction('toggle-loupe');
-      else if (event.key.toLowerCase() === 'c') query<HTMLInputElement>('[data-role="crop-x"]')?.focus();
-      return;
-    }
-
-    const key = event.key.toLowerCase();
-    if (key === 'z') {
-      event.preventDefault();
-      handleAction(event.shiftKey ? 'redo' : 'undo');
-    } else if (key === 'o') {
-      event.preventDefault();
-      fileInput.value = '';
-      fileInput.click();
-    } else if (key === 's') {
-      event.preventDefault();
-      const doc = activeDocument();
-      if (doc) void saveProjectJson(doc);
-    } else if (key === 'e') {
-      event.preventDefault();
-      handleAction('export');
+    if (action) {
+      handleAction(action);
     }
   });
 
-  fileInput.addEventListener("change", () => {
-    if (fileInput.files?.length) {
-      void openImageFiles(fileInput.files);
-    }
+  const mediaQueryList = window.matchMedia("(prefers-color-scheme: dark)");
 
-    fileInput.value = "";
-  });
-
-  projectInput.addEventListener("change", () => {
-    const file = projectInput.files?.[0];
-
-    if (file) {
-      void importProjectJson(file);
-    }
-
-    projectInput.value = "";
-  });
-
-  savedProjects.addEventListener("change", () => {
-    const id = savedProjects.value;
-
-    if (id) {
-      void loadStoredProject(id);
-    }
-
-    savedProjects.value = "";
-  });
-
-  const landingFileInput = query<HTMLInputElement>('[data-role="landing-file-input"]');
-
-  landingFileInput.addEventListener("change", () => {
-    if (landingFileInput.files?.length) {
-      void openImageFiles(landingFileInput.files);
-    }
-    landingFileInput.value = "";
-  });
-
-  emptyState.addEventListener("dragenter", (event) => {
-    event.preventDefault();
-  });
-
-  emptyState.addEventListener("dragover", (event) => {
-    event.preventDefault();
-    emptyState.classList.add("is-drag-over");
-  });
-
-  emptyState.addEventListener("dragleave", () => {
-    emptyState.classList.remove("is-drag-over");
-  });
-
-  emptyState.addEventListener("drop", (event) => {
-    event.preventDefault();
-    emptyState.classList.remove("is-drag-over");
-    if (event.dataTransfer?.files.length) {
-      void openImageFiles(event.dataTransfer.files);
-    }
-  });
-
-  window.addEventListener("paste", (event) => {
-    if (activeDocument()) return;
-    const files = Array.from(event.clipboardData?.files || [])
-      .filter((file) => file.type.startsWith("image/"));
-    if (files.length) void openImageFiles(files);
-  });
-
-  query<HTMLElement>('[data-role="mask-layers"]').addEventListener('click', (event) => {
-    const target = event.target as HTMLElement;
-    const row = target.closest<HTMLButtonElement>('button[data-mask-id]');
-    const doc = activeDocument();
-    if (!row || !doc) return;
-    doc.activeMaskId = row.dataset.maskId || doc.activeMaskId;
-    updateControls();
-  });
-
-  for (const [role, property, valueRole] of [
-    ['brush-hardness', 'brushHardness', 'brush-hardness-value'],
-    ['brush-opacity', 'brushOpacity', 'brush-opacity-value'],
-    ['brush-flow', 'brushFlow', 'brush-flow-value'],
-  ] as const) {
-    query<HTMLInputElement>(`[data-role="${role}"]`).addEventListener('input', (event) => {
-      const doc = activeDocument();
-      if (!doc) return;
-      const value = Number((event.target as HTMLInputElement).value);
-      doc[property] = clamp(value, property === 'brushHardness' ? 0 : 1, 100);
-      query<HTMLElement>(`[data-role="${valueRole}"]`).textContent = value + '%';
-      scheduleAutosave();
-    });
+  function updateColorScheme(dark: boolean): void {
+    root.classList.toggle("dark", dark);
+    root.classList.toggle("light", !dark);
   }
 
-  query<HTMLInputElement>('[data-role="mask-feather"]').addEventListener('input', (event) => {
-    const doc = activeDocument();
-    const layer = activeMaskLayer();
-    if (!doc || !layer) return;
-    layer.feather = clamp(Number((event.target as HTMLInputElement).value), 0, 100);
-    query<HTMLElement>('[data-role="mask-feather-value"]').textContent = layer.feather + ' px';
-    rebuildMaskComposite(doc);
-    updateRevision(doc);
+  mediaQueryList.addEventListener("change", (event) => {
+    updateColorScheme(event.matches);
   });
 
-  query<HTMLInputElement>('[data-role="mask-enabled"]').addEventListener(
-    "change",
-    (event) => {
-      const doc = activeDocument();
-
-      if (!doc) return;
-
-      doc.maskEnabled = (event.target as HTMLInputElement).checked;
-
-      updateRevision(doc);
-    }
-  );
-
-  query<HTMLInputElement>('[data-role="text"]').addEventListener(
-    "input",
-    (event) => {
-      const doc = activeDocument();
-
-      if (!doc) return;
-
-      doc.text = (event.target as HTMLInputElement).value;
-
-      updateRevision(doc);
-    }
-  );
-
-  query<HTMLSelectElement>('[data-role="text-font"]').addEventListener("change", (event) => {
-    const doc = activeDocument(); if (!doc) return;
-    doc.textFont = (event.target as HTMLSelectElement).value;
-    updateRevision(doc);
-  });
-
-  query<HTMLInputElement>('[data-role="text-color"]').addEventListener("input", (event) => {
-    const doc = activeDocument(); if (!doc) return;
-    doc.textColor = (event.target as HTMLInputElement).value;
-    updateRevision(doc);
-  });
-
-  for (const [role, property] of [
-    ['text-opacity', 'textOpacity'],
-    ['text-stroke', 'textStroke'],
-    ['text-shadow', 'textShadow'],
-  ] as const) {
-    query<HTMLInputElement>(`[data-role="${role}"]`).addEventListener("input", (event) => {
-      const doc = activeDocument(); if (!doc) return;
-      doc[property] = Number((event.target as HTMLInputElement).value);
-      updateRevision(doc);
-    });
-  }
-
-  query<HTMLInputElement>('[data-role="quality"]').addEventListener(
-    "input",
-    (event) => {
-      const value = Number((event.target as HTMLInputElement).value);
-
-      query<HTMLElement>('[data-role="quality-value"]').textContent =
-        value + "%";
-    }
-  );
-
-  async function restoreRecentProjects(): Promise<void> {
-    // Saved projects remain available in the selector, but are not opened
-    // automatically so the landing screen stays lean on every load.
-    await refreshSavedProjects();
-  }
-
-  function dispose(): void {
-       window.clearTimeout(renderTimer);
-    window.clearTimeout(autosaveTimer);
-
-    if (animationFrame) {
-      cancelAnimationFrame(animationFrame);
-    }
-
-    if (activeJob) {
-      renderer.cancel(activeJob);
-    }
-
-    for ( const doc of documents.values()) {
-                     doc.bitmap.close();
-    }
-
-    documents.clear();
-    bitmapCache.clear();
-    renderer.dispose();
-  }
-
-  /*
-   * Allows the caller to cleanly dispose of the worker and document bitmaps
-   * when removing this editor from the page.
-   */
-  Object.defineProperty(root, "dispose", {
-    value: dispose,
-    configurable: true,
-  });
-
-  refreshRendererStatus();
-
-  void refreshSavedProjects();
-  void restoreRecentProjects();
+  updateColorScheme(mediaQueryList.matches);
 
   return root;
 }
 
-export default createImageEditorPage;
+createImageEditorPage();
