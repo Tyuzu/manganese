@@ -607,7 +607,7 @@ export function buildImageStudioShell(): HTMLDivElement {
   });
   mobileStatus.textContent = 'Ready';
 
-  mobileSidebarTabs.append(mobileStatus, leftSidebarTab, rightSidebarTab);
+  mobileSidebarTabs.append(leftSidebarTab, rightSidebarTab);
 
   const layout = createElement('div', 'ie-layout mobile-tab-left');
   layout.append(leftSidebar, workspace, mobileSidebarTabs, rightSidebar);
