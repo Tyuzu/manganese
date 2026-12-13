@@ -161,6 +161,54 @@ export function createVideoEditorLayout(deps: VideoEditorLayoutDeps) {
 
   const syncFullscreenLayout = () => {
     const isFullscreen = document.fullscreenElement === modal;
+    const isMobile = window.matchMedia('(max-width: 768px)').matches;
+    const topBar = modal.querySelector<HTMLElement>('.editor-top-bar');
+
+    if (isMobile) {
+      workspace.insertBefore(stage, workspace.firstChild);
+      if (topBar) workspace.insertBefore(topBar, sidePanel);
+    } else if (topBar?.parentElement === workspace) {
+      workspace.parentElement?.insertBefore(topBar, workspace);
+      workspace.insertBefore(sidePanel, stage);
+    }
+
+    if (isMobile) {
+      modal.style.maxWidth = isFullscreen ? '100vw' : '';
+      modal.style.width = isFullscreen ? '100vw' : '';
+      modal.style.height = isFullscreen ? '100dvh' : '';
+      modal.style.maxHeight = isFullscreen ? '100dvh' : '';
+      modal.style.borderRadius = isFullscreen ? '0' : '';
+
+      sidePanel.style.minHeight = '';
+      sidePanel.style.height = '';
+      sidePanel.style.maxHeight = '';
+      sidePanel.style.overflowY = '';
+      sidePanel.style.overflowX = '';
+
+      stage.style.minHeight = '';
+      stage.style.height = '';
+      stage.style.maxHeight = '';
+      stage.style.overflowY = '';
+      stage.style.overflowX = '';
+
+      videoContainer.style.minHeight = '';
+      videoContainer.style.height = '';
+      videoContainer.style.maxHeight = '';
+      videoContainer.style.width = '';
+      videoContainer.style.overflow = '';
+
+      const mobileVideoElement = videoContainer.querySelector('video');
+      if (mobileVideoElement instanceof HTMLVideoElement) {
+        mobileVideoElement.style.maxWidth = '';
+        mobileVideoElement.style.maxHeight = '';
+        mobileVideoElement.style.width = '';
+        mobileVideoElement.style.height = '';
+        mobileVideoElement.style.objectFit = '';
+        mobileVideoElement.style.margin = '';
+        mobileVideoElement.style.display = '';
+      }
+      return;
+    }
 
     modal.style.maxWidth = isFullscreen ? '100vw' : '';
     modal.style.width = isFullscreen ? '100vw' : '';
@@ -213,6 +261,7 @@ export function createVideoEditorLayout(deps: VideoEditorLayoutDeps) {
   };
 
   document.addEventListener('fullscreenchange', updateFullscreenButton);
+  window.addEventListener('resize', syncFullscreenLayout);
   updateFullscreenButton();
 
   return {

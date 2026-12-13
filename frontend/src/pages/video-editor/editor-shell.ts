@@ -39,7 +39,7 @@ function createCameraIcon(): SVGSVGElement {
 export function createVideoFileInput(onFileSelected: (event: Event) => void) {
   const input = document.createElement('input');
   input.type = 'file';
-  input.accept = 'video/mp4,video/webm,video/quicktime,video/*';
+  input.accept = 'video/mp4,video/webm,video/quicktime,video/x-m4v,video/ogg,.mp4,.webm,.mov,.m4v,.ogv';
   input.className = 'sr-only';
   input.onchange = onFileSelected;
   return input;
@@ -73,13 +73,29 @@ export function createVideoUploadDropzone({
   statusP.setAttribute('role', 'status');
   statusP.setAttribute('aria-live', 'polite');
 
+  const openFilePicker = () => {
+    fileInput.value = '';
+    const pickerInput = fileInput as HTMLInputElement & { showPicker?: () => void };
+
+    try {
+      if (typeof pickerInput.showPicker === 'function') {
+        pickerInput.showPicker();
+      } else {
+        pickerInput.click();
+      }
+    } catch {
+      pickerInput.click();
+    }
+  };
+
   const browseBtn = document.createElement('button');
   browseBtn.type = 'button';
   browseBtn.className = 'dropzone-browse-btn';
   browseBtn.textContent = 'Choose video file';
   browseBtn.onclick = (event) => {
+    event.preventDefault();
     event.stopPropagation();
-    fileInput.click();
+    openFilePicker();
   };
 
   const emptyState = document.createElement('div');
@@ -92,11 +108,14 @@ export function createVideoUploadDropzone({
   );
   emptyState.append(iconWrapper, titleP, subtitleP, browseBtn, statusP);
 
-  emptyState.onclick = () => fileInput.click();
+  emptyState.onclick = (event) => {
+    event.preventDefault();
+    openFilePicker();
+  };
   emptyState.onkeydown = (event: KeyboardEvent) => {
     if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault();
-      fileInput.click();
+      openFilePicker();
     }
   };
 

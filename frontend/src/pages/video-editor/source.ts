@@ -246,7 +246,7 @@ export function createVideoSourceController(deps: VideoSourceControllerDeps) {
 
     if (!file) return;
 
-    if (!file.type.startsWith('video/')) {
+    if (!file.type.startsWith('video/') && !/\.(mp4|webm|mov|m4v|ogv)$/i.test(file.name)) {
       alert('Please select a valid video file.');
       target.value = '';
       return;
