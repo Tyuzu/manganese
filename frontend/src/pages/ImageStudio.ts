@@ -75,6 +75,7 @@ export function createImageEditorPage(): HTMLDivElement {
   let lastPaintPoint: { x: number; y: number } | null = null;
   let lastPanPoint: { x: number; y: number } | null = null;
   const touchPointers = new Map<number, { x: number; y: number }>();
+  let pinchDistance = 0;
 
   let polygonPoints: Array<{ x: number; y: number }> = [];
   let ellipseStart: { x: number; y: number } | null = null;
@@ -1082,6 +1083,26 @@ export function createImageEditorPage(): HTMLDivElement {
     canvasFrame.style.transform = `translate(${doc.panX}px, ${doc.panY}px)`;
   }
 
+  function touchPinchMetrics(): { distance: number; center: { x: number; y: number } } | null {
+    if (touchPointers.size < 2) return null;
+
+    const points = Array.from(touchPointers.values()).slice(0, 2);
+    const dx = points[1].x - points[0].x;
+    const dy = points[1].y - points[0].y;
+
+    return {
+      distance: Math.max(1, Math.hypot(dx, dy)),
+      center: {
+        x: (points[0].x + points[1].x) / 2,
+        y: (points[0].y + points[1].y) / 2,
+      },
+    };
+  }
+
+  function resetTouchPinch(): void {
+    pinchDistance = 0;
+  }
+
   canvas.addEventListener("pointerdown", (event) => {
     const doc = activeDocument();
 
@@ -1091,6 +1112,18 @@ export function createImageEditorPage(): HTMLDivElement {
       event.preventDefault();
       touchPointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
       canvas.setPointerCapture(event.pointerId);
+
+      if (touchPointers.size === 2) {
+        const pinch = touchPinchMetrics();
+        if (pinch) {
+          pinchDistance = pinch.distance;
+          panning = false;
+          lastPanPoint = null;
+          finishPainting();
+          canvas.style.cursor = "grabbing";
+        }
+        return;
+      }
 
       if (brushActive) {
         painting = true;
@@ -1175,14 +1208,55 @@ export function createImageEditorPage(): HTMLDivElement {
 
       touchPointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
 
+      if (touchPointers.size >= 2) {
+        event.preventDefault();
+
+        const pinch = touchPinchMetrics();
+        if (!pinch || pinchDistance <= 0) {
+          pinchDistance = pinch?.distance || 0;
+          return;
+        }
+
+        const oldZoom = doc.zoom;
+        const distanceRatio = pinch.distance / pinchDistance;
+        const nextZoom = clamp(oldZoom * distanceRatio, 0.25, 4);
+
+        const frameRect = canvasFrame.getBoundingClientRect();
+        const scrollRect = canvas.parentElement?.getBoundingClientRect();
+
+        if (scrollRect) {
+          const zoomRatio = nextZoom / oldZoom;
+          const frameCenterX = frameRect.left + frameRect.width / 2;
+          const frameCenterY = frameRect.top + frameRect.height / 2;
+          const scrollCenterX = scrollRect.left + scrollRect.width / 2;
+          const scrollCenterY = scrollRect.top + scrollRect.height / 2;
+          const localX = pinch.center.x - frameCenterX;
+          const localY = pinch.center.y - frameCenterY;
+
+          doc.zoom = nextZoom;
+          doc.panX = pinch.center.x - scrollCenterX - localX * zoomRatio;
+          doc.panY = pinch.center.y - scrollCenterY - localY * zoomRatio;
+        } else {
+          doc.zoom = nextZoom;
+        }
+
+        pinchDistance = pinch.distance;
+        panning = false;
+        lastPanPoint = null;
+        painting = false;
+        updateControls();
+        return;
+      }
+
       if (brushActive && painting) {
         event.preventDefault();
         updateMaskPoint(event);
-      } else if (panning && touchPointers.size === 1) {
+      } else if (panning && lastPanPoint) {
         event.preventDefault();
-        const deltaX = event.clientX - previous.x;
-        const deltaY = event.clientY - previous.y;
+        const deltaX = event.clientX - lastPanPoint.x;
+        const deltaY = event.clientY - lastPanPoint.y;
         updateCanvasPan(doc, deltaX, deltaY);
+        lastPanPoint = { x: event.clientX, y: event.clientY };
       }
       return;
     }
@@ -1246,13 +1320,13 @@ export function createImageEditorPage(): HTMLDivElement {
   canvas.addEventListener("pointerup", (event) => {
     touchPointers.delete(event.pointerId);
     const doc = activeDocument();
+    const layer = activeMaskLayer();
     if (ellipseStart && doc && doc.maskTool === 'ellipse') {
       const rect = canvas.getBoundingClientRect();
       const end = {
         x: (event.clientX - rect.left) / rect.width * doc.maskCanvas.width,
         y: (event.clientY - rect.top) / rect.height * doc.maskCanvas.height,
       };
-      const layer = activeMaskLayer();
       if (layer) {
         editHistory.push(doc);
         snapshotActiveMask(doc);
@@ -1281,14 +1355,16 @@ export function createImageEditorPage(): HTMLDivElement {
     }
     if (touchPointers.size < 2 && doc) scheduleAutosave();
     finishPainting();
-    finishPanning();
+    if (event.pointerType !== "touch" || touchPointers.size === 0) finishPanning();
   });
   canvas.addEventListener("pointercancel", (event) => {
     touchPointers.delete(event.pointerId);
+    resetTouchPinch();
     finishPainting();
     finishPanning();
   });
   canvas.addEventListener("lostpointercapture", () => {
+    resetTouchPinch();
     finishPainting();
     finishPanning();
   });
@@ -2084,7 +2160,7 @@ export function createImageEditorPage(): HTMLDivElement {
   }
 
   function dispose(): void {
-    window.clearTimeout(renderTimer);
+       window.clearTimeout(renderTimer);
     window.clearTimeout(autosaveTimer);
 
     if (animationFrame) {
@@ -2095,8 +2171,8 @@ export function createImageEditorPage(): HTMLDivElement {
       renderer.cancel(activeJob);
     }
 
-    for (const doc of documents.values()) {
-      doc.bitmap.close();
+    for ( const doc of documents.values()) {
+                     doc.bitmap.close();
     }
 
     documents.clear();

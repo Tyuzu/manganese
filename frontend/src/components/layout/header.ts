@@ -164,7 +164,7 @@ export function createAppHeader(): HTMLElement {
   const brand = div(
     { className: "brand-block" },
     div({ className: "brand-mark", "aria-hidden": "true" }, "P"),
-    div({ className: "brand-copy" }, h1({}, "PixelForge Studio"))
+    div({ className: "brand-copy" }, h1({}, "Pixellete"))
   );
 
   const actions = createHeaderActions();

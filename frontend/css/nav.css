@@ -203,13 +203,17 @@
     .nav-mobile-header {
         display: flex;
         align-items: center;
-        justify-content: flex-end;
+        justify-content: space-between;
 
         min-height: 40px;
         height: 40px;
         padding: 3px var(--space-sm);
 
         box-sizing: border-box;
+    }
+
+    .nav-mobile-brand {
+        display: inline-flex;
     }
 
     .nav-toggle {
@@ -439,4 +443,41 @@
 
 [data-theme="dark"] .nav-link:hover {
     background: var(--color-bg-tertiary);
+}
+
+/* ============================================
+   MOBILE BRANDING
+============================================ */
+
+.nav-mobile-header,
+.nav-mobile-brand {
+    display: none;
+}
+
+.nav-mobile-brand {
+    align-items: center;
+    gap: 3px;
+    font-size: 13px;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    line-height: 1;
+    white-space: nowrap;
+}
+
+.nav-mobile-brand-accent {
+    color: var(--color-primary);
+    font-weight: 600;
+    letter-spacing: 0.12em;
+}
+
+@media (max-width: 760px) {
+    .nav-mobile-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+    }
+
+    .nav-mobile-brand {
+        display: inline-flex;
+    }
 }

@@ -13,7 +13,7 @@ export function renderLayout(): HTMLElement {
 
   const footerEl = footer(
     { className: 'app-footer' },
-    p({}, 'PixelForge © 2026')
+    p({}, 'Pixellete © 2026')
   );
 
   contentPane.append(headerEl, mainEl, footerEl);

@@ -144,8 +144,15 @@ export function createNavElement(): HTMLElement {
   // Initial state.
   setMenuState(false);
 
+  const mobileBrand = div(
+    { className: "nav-mobile-brand", "aria-label": "Pixel Studio" },
+    span({}, "PIXEL"),
+    span({ className: "nav-mobile-brand-accent" }, "STUDIO")
+  );
+
   const mobileControls = div(
     { className: "nav-mobile-header" },
+    mobileBrand,
     toggleButton
   );
 

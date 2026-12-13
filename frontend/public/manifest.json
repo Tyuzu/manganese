@@ -1,7 +1,7 @@
 {
   "id": "/",
-  "name": "PixelForge Studio",
-  "short_name": "PixelForge",
+  "name": "Pixellete",
+  "short_name": "Pixellete",
   "description": "Creative workspace for image, PDF, scan, and video editing.",
   "start_url": "/?source=pwa",
   "scope": "/",
@@ -101,7 +101,7 @@
       "sizes": "1920x1080",
       "type": "image/png",
       "form_factor": "wide",
-      "label": "PixelForge Studio Desktop Editor"
+      "label": "Pixellete Desktop Editor"
     },
     {
       "src": "/screenshots/mobile-scanner.webp",

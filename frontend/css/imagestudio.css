@@ -779,6 +779,7 @@
     linear-gradient(-45deg, transparent 75%, var(--color-border-light) 75%);
   background-size: 20px 20px;
   background-position: 0 0, 0 10px, 10px -10px, -10px 0;
+  touch-action: none;
 }
 
 .ie-canvas-frame {
@@ -792,12 +793,6 @@
 .ie-main-canvas,
 .ie-mask-overlay {
   display: block;
-}
-
-.ie-mask-overlay {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
 }
 
 /* Empty State Card */
@@ -958,6 +953,12 @@
   }
 }
 
+@media (max-width: 760px) {
+  .ie-brand {
+    display: none;
+  }
+}
+
 @media (max-width: 768px) {
   .image-studio {
     height: 100dvh;
@@ -985,6 +986,8 @@
 
   .ie-canvas-scroll {
     min-height: 220px;
+    overflow: hidden;
+    touch-action: none;
   }
 
   .ie-sidebar.left,
@@ -1296,4 +1299,8 @@
 .ie-filter-reset:disabled {
   opacity: 0.35;
   cursor: default;
+}
+
+.ie-mask-overlay {
+  display: block;
 }

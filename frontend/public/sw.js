@@ -1,4 +1,4 @@
-const CACHE_NAME = 'pixelforge-studio-v4';
+const CACHE_NAME = 'pixellete-v4';
 const APP_SHELL = ['/index.html', '/manifest.json', '/sw.js'];
 
 self.addEventListener('install', (event) => {
