@@ -353,7 +353,7 @@ export function buildImageStudioShell(): HTMLDivElement {
   );
 
   // View
-  const zoom = rangeControl('zoom', 25, 400, 100, 5);
+  const zoom = rangeControl('zoom', 25, 400, 100, 1);
 
   const zoomLabel = createElement('span', 'ie-field-label');
   zoomLabel.textContent = 'Zoom';
@@ -601,7 +601,13 @@ export function buildImageStudioShell(): HTMLDivElement {
   rightSidebarTab.setAttribute('role', 'tab');
   rightSidebarTab.setAttribute('aria-selected', 'false');
 
-  mobileSidebarTabs.append(leftSidebarTab, rightSidebarTab);
+  const mobileStatus = createElement('span', 'ie-mobile-status', {
+    'data-role': 'mobile-status',
+    'aria-live': 'polite',
+  });
+  mobileStatus.textContent = 'Ready';
+
+  mobileSidebarTabs.append(mobileStatus, leftSidebarTab, rightSidebarTab);
 
   const layout = createElement('div', 'ie-layout mobile-tab-left');
   layout.append(leftSidebar, workspace, mobileSidebarTabs, rightSidebar);

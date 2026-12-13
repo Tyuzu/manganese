@@ -6,9 +6,18 @@ export function applyCanvasTransform(
   canvas: HTMLCanvasElement,
   overlayCanvas: HTMLCanvasElement,
   canvasFrame: HTMLDivElement,
+  viewport?: HTMLElement,
 ): void {
   const geometry = getGeometry(doc);
-  const fit = Math.min(1, 1080 / geometry.width, 720 / geometry.height);
+  const viewportWidth = viewport?.clientWidth || 1080;
+  const viewportHeight = viewport?.clientHeight || 720;
+  const availableWidth = Math.max(1, viewportWidth - 24);
+  const availableHeight = Math.max(1, viewportHeight - 24);
+  const fit = Math.min(
+    1,
+    availableWidth / geometry.width,
+    availableHeight / geometry.height,
+  );
   const cssWidth = Math.max(1, geometry.width * fit * doc.zoom);
   const cssHeight = Math.max(1, geometry.height * fit * doc.zoom);
 
