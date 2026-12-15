@@ -1055,6 +1055,55 @@
     box-shadow: none;
   }
 
+  .editor-title-row {
+    height: 42px;
+    padding: 0 10px;
+  }
+
+  .editor-title-content {
+    gap: 6px;
+  }
+
+  .editor-title-actions-wrap {
+    gap: 4px;
+  }
+
+  .editor-title-icon-btn {
+    width: 30px;
+    height: 30px;
+  }
+
+  .nav-mobile-header .editor-title-row {
+    flex: 1 1 0;
+    justify-content: flex-start;
+    min-width: 0;
+    height: 40px;
+    padding: 0 6px;
+    border: 0;
+    background: transparent;
+    color: var(--color-fg);
+  }
+
+  .nav-mobile-header .editor-title-content {
+    flex: 1;
+  }
+
+  .nav-mobile-header .editor-title-heading {
+    font-size: 0.8125rem;
+    color: var(--color-fg);
+  }
+
+  .nav-mobile-header .editor-title-actions-wrap {
+    flex: 0 0 auto;
+    gap: 2px;
+  }
+
+  .nav-mobile-header .editor-title-icon-btn {
+    width: 26px;
+    height: 26px;
+    color: var(--color-muted);
+  }
+
   .editor-workspace {
     display: flex;
     flex-direction: column;
@@ -1066,6 +1115,9 @@
 
   .editor-stage {
     order: -1;
+    position: sticky;
+    top: 0;
+    z-index: 16;
     flex: 0 0 264px;
     height: 264px;
     min-height: 264px;
@@ -1075,8 +1127,12 @@
   }
 
   .editor-quick-actions-wrapper {
-    height: 46px;
-    padding: 0 10px;
+    height: 36px;
+    padding: 0 8px;
+  }
+
+  .editor-quick-actions {
+    gap: 4px;
   }
 
   .video-stage-container {

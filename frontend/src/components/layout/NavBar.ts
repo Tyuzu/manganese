@@ -76,6 +76,7 @@ export function createNavElement(): HTMLElement {
   });
 
   const currentPath = window.location.pathname;
+  navEl.classList.toggle("is-image-studio", isActiveRoute(currentPath, "/images"));
 
   const navList = div(
     {

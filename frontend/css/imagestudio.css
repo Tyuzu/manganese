@@ -1414,9 +1414,7 @@
   }
 
   .ie-sidebar-toggle-bar {
-    position: sticky;
-    top: 0;
-    z-index: 5;
+    display: none;
   }
 }
 

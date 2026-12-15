@@ -93,7 +93,7 @@ export function createRouter(mountId = 'app') {
           app.replaceChildren(div({ className: 'route-card route-skeleton' },
             div({ className: 'route-skeleton-bar' }),
             div({ className: 'route-skeleton-bar is-short' }),
-            h2({ className: 'route-loading-title' }, 'Loading module...')
+            h2({ className: 'route-loading-title' }, 'Loading editor tools...')
           ));
           await viewResult;
           if (destroyed || routeVersion !== navigationVersion || window.location.pathname !== currentPath) return;

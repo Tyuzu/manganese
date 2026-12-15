@@ -10,6 +10,42 @@ export function renderLayout(): HTMLElement {
 
   const pageHost = div({ className: 'page-content' });
   const mainEl = main({ className: 'app-main' }, pageHost);
+  let mobileEditorTitleRow: HTMLElement | null = null;
+  let mobileEditorTitlePlaceholder: Comment | null = null;
+
+  const restoreMobileEditorTitleRow = () => {
+    if (mobileEditorTitleRow && mobileEditorTitlePlaceholder?.parentNode) {
+      mobileEditorTitlePlaceholder.replaceWith(mobileEditorTitleRow);
+    }
+    mobileEditorTitleRow = null;
+    mobileEditorTitlePlaceholder = null;
+  };
+
+  const syncMobileEditorTitleRow = () => {
+    if (!mobileEditorTitleRow) {
+      const titleRow = pageHost.querySelector<HTMLElement>('.editor-title-row');
+      if (titleRow?.parentNode) {
+        mobileEditorTitleRow = titleRow;
+        mobileEditorTitlePlaceholder = document.createComment('editor title row location');
+        titleRow.parentNode.insertBefore(mobileEditorTitlePlaceholder, titleRow);
+      }
+    }
+
+    if (!mobileEditorTitleRow) return;
+
+    if (window.matchMedia('(max-width: 760px)').matches) {
+      const mobileHeader = headerEl.querySelector<HTMLElement>('.nav-mobile-header');
+      const menuButton = mobileHeader?.querySelector('.nav-toggle');
+      if (mobileHeader && menuButton) mobileHeader.insertBefore(mobileEditorTitleRow, menuButton);
+      return;
+    }
+
+    if (mobileEditorTitlePlaceholder?.parentNode) {
+      mobileEditorTitlePlaceholder.replaceWith(mobileEditorTitleRow);
+    }
+    mobileEditorTitleRow = null;
+    mobileEditorTitlePlaceholder = null;
+  };
 
   const footerEl = footer(
     { className: 'app-footer' },
@@ -30,10 +66,19 @@ export function renderLayout(): HTMLElement {
     if (navShell) {
       navShell.replaceChildren(createNavElement());
     }
+    syncMobileEditorTitleRow();
   });
 
-  (container as any).__unsubscribe = unsubscribe;
+  const onResize = () => syncMobileEditorTitleRow();
+  window.addEventListener('resize', onResize);
+  (container as any).__unsubscribe = () => {
+    unsubscribe();
+    window.removeEventListener('resize', onResize);
+    restoreMobileEditorTitleRow();
+  };
   (container as any).__pageHost = pageHost;
+  (container as any).__syncMobileEditorTitleRow = syncMobileEditorTitleRow;
+  (container as any).__restoreMobileEditorTitleRow = restoreMobileEditorTitleRow;
   return container;
 }
 
@@ -45,5 +90,9 @@ export function renderPageIntoLayout(container: HTMLElement, contentElement: HTM
     return;
   }
 
+  (container as any).__restoreMobileEditorTitleRow?.();
   pageHost.replaceChildren(contentElement);
+  const nav = container.querySelector('.nav-bar');
+  nav?.classList.toggle('is-image-studio', window.location.pathname.replace(/\/$/, '') === '/images');
+  (container as any).__syncMobileEditorTitleRow?.();
 }
