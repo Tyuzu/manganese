@@ -42,7 +42,6 @@ import {
 import {
 	clampValue,
 	cloneCaptionSegments,
-	cubicBezierValue,
 	formatTime,
 } from './video-editor/utils';
 import {
@@ -462,18 +461,10 @@ export async function createVideoEditorPage(): Promise < HTMLElement > {
 		projectLifecycleController.redo();
 	}
 
-	function getPlaybackRateAtTime(t: number): number {
-		const y = cubicBezierValue(t, playbackCurve.p0.y, playbackCurve.p1.y, playbackCurve.p2.y, playbackCurve.p3.y, );
-		return 0.25 + y * 3.75;
-	}
 	function updatePlaybackRateFromCurve() {
 		if (!videoElement.src || !duration) return;
-		const totalWindow = Math.max(0.01,
-			(trimEnd || duration) - trimStart, );
-		const normalized = clampValue(
-			(videoElement.currentTime - trimStart) / totalWindow, 0, 1, );
-		playbackRate = Number(getPlaybackRateAtTime(normalized).toFixed(2), );
-		videoElement.playbackRate = getPlaybackRateAtTime(normalized);
+		videoElement.playbackRate = playbackRate;
+		videoElement.defaultPlaybackRate = playbackRate;
 	}
 
 	function getCurrentCaptionStyle(): CaptionStyle {
@@ -1209,7 +1200,10 @@ export async function createVideoEditorPage(): Promise < HTMLElement > {
 		activeTab = tab;
 		sidePanelNav.querySelectorAll('button').forEach((element, index) => {
 			const isSelected = tabs[index]?.id === tab;
-			element.className = isSelected ? 'tab-button tab-button-selected' : 'tab-button tab-button-unselected';
+			element.className = isSelected
+				? 'editor-tab tab-item active'
+				: 'editor-tab tab-item inactive';
+			element.setAttribute('aria-selected', isSelected ? 'true' : 'false');
 		});
 		renderToolControls();
 	}

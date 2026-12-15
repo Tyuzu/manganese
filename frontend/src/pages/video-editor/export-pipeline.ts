@@ -12,6 +12,7 @@ import type {
 } from './types';
 import { drawExportFrame, getExportDimensions, getSupportedRecorderMimeType } from './rendering';
 import { cloneCaptionSegments } from './utils';
+import fixWebmDuration from 'fix-webm-duration';
 
 export type VideoExportControllerDeps = {
   videoElement: HTMLVideoElement;
@@ -427,23 +428,23 @@ export function createVideoExportController(deps: VideoExportControllerDeps) {
 
       const actualMimeType = recorder.mimeType || mimeType;
       const extension = actualMimeType.includes('mp4') ? 'mp4' : 'webm';
-      const blob = new Blob(deps.getRenderChunks(), { type: actualMimeType });
+      let blob = new Blob(deps.getRenderChunks(), { type: actualMimeType });
       deps.setRenderChunks([]);
 
-      if (!blob.size) {
-        const fallbackSucceeded = await fallbackToServerExport();
-        if (fallbackSucceeded) {
-          deps.setRenderChunks([]);
-          deps.setRenderProgress(0);
-          deps.renderToolControls();
-          return;
-        }
+      if (actualMimeType.includes('webm') && blob.size) {
+        const elapsedMs = exportStartTime
+          ? Math.max(1, performance.now() - exportStartTime)
+          : 0;
+        const trimDurationMs = ((cleanTrimEnd - cleanTrimStart) / Math.max(0.25, deps.getPlaybackRate())) * 1000;
+        const durationMs = elapsedMs > 100
+          ? elapsedMs
+          : trimDurationMs;
 
-        alert(
-          'The render produced an empty video file and the FFmpeg fallback could not complete.',
-        );
-        deps.renderToolControls();
-        return;
+        try {
+          blob = await fixWebmDuration(blob, durationMs, { logger: false });
+        } catch (error) {
+          console.warn('Could not repair WebM duration metadata:', error);
+        }
       }
 
       const downloadUrl = URL.createObjectURL(blob);
@@ -458,8 +459,15 @@ export function createVideoExportController(deps: VideoExportControllerDeps) {
       deps.renderToolControls();
     };
 
+    const cleanTrimStart = clampExportTime(deps.getTrimStart(), 0, deps.getDuration());
+    const exportSourceDuration = Math.max(0, deps.getDuration());
+    const cleanTrimEnd = deps.getTrimEnd() > cleanTrimStart
+      ? Math.min(deps.getTrimEnd(), exportSourceDuration)
+      : exportSourceDuration;
+    let exportStartTime = 0;
+
     try {
-      await deps.seekVideoTo(deps.getTrimStart());
+      await deps.seekVideoTo(cleanTrimStart);
       if (deps.getExportCancelled()) return;
 
       drawExportFrame(
@@ -473,7 +481,8 @@ export function createVideoExportController(deps: VideoExportControllerDeps) {
         deps.getCurrentCaption,
       );
 
-      recorder.start(Math.max(50, 1000 / targetRecordingFrameRate));
+      recorder.start(Math.max(100, 1000 / targetRecordingFrameRate));
+      exportStartTime = performance.now();
       await videoElement.play();
       deps.syncPlaybackUI();
     } catch (error) {
@@ -506,13 +515,28 @@ export function createVideoExportController(deps: VideoExportControllerDeps) {
         );
       }
 
-      const totalRange = Math.max(0.01, deps.getTrimEnd() - deps.getTrimStart());
-      const progress = ((videoElement.currentTime - deps.getTrimStart()) / totalRange) * 100;
+      const totalRange = Math.max(0.01, cleanTrimEnd - cleanTrimStart);
+      const progress = ((videoElement.currentTime - cleanTrimStart) / totalRange) * 100;
       deps.updateRenderProgressUI(progress);
 
-      if (videoElement.currentTime >= deps.getTrimEnd() || videoElement.ended) {
+      if (videoElement.currentTime >= cleanTrimEnd || videoElement.ended) {
         videoElement.pause();
         if (recorder.state !== 'inactive') {
+          drawExportFrame(
+            ctx,
+            canvas,
+            videoElement,
+            deps.getRotation(),
+            deps.getFlipH(),
+            deps.getFlipV(),
+            deps.getMasks(),
+            deps.getCurrentCaption,
+          );
+          try {
+            recorder.requestData();
+          } catch {
+            // recorder.stop() will flush remaining data.
+          }
           recorder.stop();
         }
         deps.syncPlaybackUI();
@@ -567,4 +591,9 @@ async function getVideoExportStatus(jobId: string): Promise<{
   } catch {
     return { status: 'failed', error: 'Unable to reach the export status endpoint.' };
   }
+}
+
+function clampExportTime(value: number, min: number, max: number): number {
+  if (!Number.isFinite(value)) return min;
+  return Math.max(min, Math.min(max, value));
 }
