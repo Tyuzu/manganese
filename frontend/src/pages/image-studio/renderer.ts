@@ -2,6 +2,7 @@ import {
   DEFAULT_FILTERS,
   type EditorDocument,
   type ExportMime,
+  type FilterState,
   type Geometry,
   type ProjectState,
   type RenderResult,
@@ -287,21 +288,11 @@ function applyWebGL2(canvas, ctx, width, height, filters) {
     gl.viewport(0, 0, width, height);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
 
-    const pixels = new Uint8Array(width * height * 4);
+    const pixels = new Uint8ClampedArray(width * height * 4);
 
     gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
 
-    const flipped = new Uint8ClampedArray(pixels.length);
-    const stride = width * 4;
-
-    for (let y = 0; y < height; y++) {
-      const srcStart = (height - 1 - y) * stride;
-      const dstStart = y * stride;
-
-      flipped.set(pixels.subarray(srcStart, srcStart + stride), dstStart);
-    }
-
-    ctx.putImageData(new ImageData(flipped, width, height), 0, 0);
+    ctx.putImageData(new ImageData(pixels, width, height), 0, 0);
 
     return true;
   } catch {
@@ -419,13 +410,9 @@ async function processPixels(canvas, ctx, message, maskCanvas, useGpu) {
         g += green * 255;
         b += blue * 255;
 
-        r = clamp(originalR + (r - originalR) * amount, 0, 255);
-        g = clamp(originalG + (g - originalG) * amount, 0, 255);
-        b = clamp(originalB + (b - originalB) * amount, 0, 255);
-
-        data[i] = clamp((amount * 255) * amount + (1 - amount) * r, 0, 255);
-        data[i + 1] = clamp((amount * 255) * amount + (1 - amount) * g, 0, 255);
-        data[i + 2] = clamp((amount * 255) * amount + (1 - amount) * b, 0, 255);
+        data[i] = clamp(originalR + (r - originalR) * amount, 0, 255);
+        data[i + 1] = clamp(originalG + (g - originalG) * amount, 0, 255);
+        data[i + 2] = clamp(originalB + (b - originalB) * amount, 0, 255);
       }
     }
 
@@ -498,9 +485,7 @@ async function runRender(message) {
     }
 
     const useGpu =
-      !message.isExport &&
-      !message.maskEnabled &&
-      Math.max(width, height) <= 2048;
+      false;
 
     if (message.comparison !== "hold") {
       await processPixels(canvas, ctx, message, maskCanvas, useGpu);
@@ -1094,7 +1079,17 @@ export async function renderFallback(
     maskContext?.drawImage(maskBitmap, 0, 0, width, height);
   }
 
-  const filters = doc.filters;
+  const filters = { ...doc.filters };
+  for (const layer of doc.adjustmentLayers) {
+    if (!layer.enabled) continue;
+    for (const key of Object.keys(filters) as Array<keyof FilterState>) {
+      filters[key] = filters[key] + layer.filters[key];
+      if (key === 'blur') filters[key] = Math.max(0, Math.min(20, filters[key]));
+      else if (key === 'vignette') filters[key] = Math.max(0, Math.min(100, filters[key]));
+      else filters[key] = Math.max(-100, Math.min(100, filters[key]));
+    }
+  }
+
   const tileRows = 128;
 
   const tone = doc.tone || { shadows: 0, highlights: 0, blacks: 0, whites: 0, red: 0, green: 0, blue: 0 };
@@ -1185,9 +1180,9 @@ export async function renderFallback(
         g += green * 255;
         b += blue * 255;
 
-        data[i] = clamp(r, 0, 255);
-        data[i + 1] = clamp(g, 0, 255);
-        data[i + 2] = clamp(b, 0, 255);
+        data[i] = clamp(originalR + (r - originalR) * amount, 0, 255);
+        data[i + 1] = clamp(originalG + (g - originalG) * amount, 0, 255);
+        data[i + 2] = clamp(originalB + (b - originalB) * amount, 0, 255);
       }
     }
 

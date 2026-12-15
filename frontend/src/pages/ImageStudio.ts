@@ -163,6 +163,7 @@ export function createImageEditorPage(): HTMLDivElement {
       activeId = documents.size
         ? Array.from(documents.keys()).slice(-1)[0] || null
         : null;
+      rememberActiveProject(activeId);
     }
 
     brushActive = false;
@@ -215,6 +216,7 @@ export function createImageEditorPage(): HTMLDivElement {
 
     documents.clear();
     activeId = null;
+    rememberActiveProject(null);
     brushActive = false;
     painting = false;
     panning = false;
@@ -831,6 +833,7 @@ export function createImageEditorPage(): HTMLDivElement {
     }
 
     activeId = doc.id;
+    rememberActiveProject(doc.id);
 
     renderTabs();
     updateControls();
@@ -916,6 +919,7 @@ export function createImageEditorPage(): HTMLDivElement {
     }
 
     activeId = id;
+    rememberActiveProject(id);
     brushActive = false;
 
     renderTabs();
@@ -2139,13 +2143,11 @@ export function createImageEditorPage(): HTMLDivElement {
   });
 
   query<HTMLInputElement>('[data-role="mask-enabled"]').addEventListener(
-    "change",
+    "input",
     (event) => {
       const doc = activeDocument();
 
       if (!doc) return;
-
-     
 
       doc.maskEnabled = (event.target as HTMLInputElement).checked;
 
@@ -2224,9 +2226,21 @@ export function createImageEditorPage(): HTMLDivElement {
   }
 
   async function restoreRecentProjects(): Promise<void> {
-    // Saved projects remain available in the selector, but are not opened
-    // automatically so the landing screen stays lean on every load.
     await refreshSavedProjects();
+
+    const rememberedId = getRememberedActiveProject();
+    if (!rememberedId) return;
+
+    try {
+      const record = await database.get(rememberedId);
+      if (!record) {
+        rememberActiveProject(null);
+        return;
+      }
+      await loadStoredProject(rememberedId);
+    } catch {
+      rememberActiveProject(null);
+    }
   }
 
   function dispose(): void {
@@ -2265,6 +2279,25 @@ export function createImageEditorPage(): HTMLDivElement {
   void restoreRecentProjects();
 
   return root;
+}
+
+const ACTIVE_PROJECT_KEY = 'pixellete:image-studio.active-project';
+
+function rememberActiveProject(id: string | null): void {
+  try {
+    if (id) localStorage.setItem(ACTIVE_PROJECT_KEY, id);
+    else localStorage.removeItem(ACTIVE_PROJECT_KEY);
+  } catch {
+    // Persistence is optional if storage is unavailable.
+  }
+}
+
+function getRememberedActiveProject(): string | null {
+  try {
+    return localStorage.getItem(ACTIVE_PROJECT_KEY);
+  } catch {
+    return null;
+  }
 }
 
 export default createImageEditorPage
