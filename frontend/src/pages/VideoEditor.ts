@@ -555,9 +555,15 @@ export async function createVideoEditorPage(): Promise < HTMLElement > {
 		captionOverlay.style.fontWeight = styleSource.weight;
 		captionOverlay.style.backgroundColor = styleSource.background;
 		captionOverlay.style.textShadow = styleSource.shadow ? '0 2px 4px rgba(0,0,0,0.8)' : 'none';
-		captionOverlay.style.left = `${styleSource.x}%`;
-		captionOverlay.style.top = `${styleSource.y}%`;
-		captionOverlay.style.transform = 'translate(-50%, -50%)';
+		const containerRect = videoContainer.getBoundingClientRect();
+		const videoRect = videoElement.getBoundingClientRect();
+		const left = videoRect.left - containerRect.left + (styleSource.x / 100) * videoRect.width;
+		const top = videoRect.top - containerRect.top + (styleSource.y / 100) * videoRect.height;
+		captionOverlay.style.left = `${left}px`;
+		captionOverlay.style.top = `${top}px`;
+		captionOverlay.style.right = 'auto';
+		captionOverlay.style.bottom = 'auto';
+		captionOverlay.style.transform = `translate(-50%, -50%) scale(${viewportZoom.zoomLevel})`;
 		captionOverlay.classList.remove('hidden-state');
 	}
 

@@ -33,6 +33,13 @@
   border: 1px solid var(--home-border);
   border-radius: var(--home-radius-lg);
   box-sizing: border-box;
+  position: relative;
+  overflow: hidden;
+  min-height: 620px;
+  padding: clamp(20px, 3vw, 32px);
+  background:
+    radial-gradient(circle at 92% 2%, color-mix(in srgb, var(--home-accent) 10%, transparent), transparent 230px),
+    var(--home-bg);
 }
 
 .home-page-root *,
@@ -46,6 +53,8 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
+  position: relative;
+  padding-bottom: 4px;
 }
 
 .home-page-root .fluent-title {
@@ -56,6 +65,10 @@
   line-height: 1.2;
   letter-spacing: -0.015em;
   color: var(--home-fg);
+  max-width: 820px;
+  font-size: clamp(2rem, 4vw, 3.25rem);
+  line-height: 1.08;
+  letter-spacing: -0.035em;
 }
 
 .home-page-root .fluent-subtitle {
@@ -64,6 +77,9 @@
   font-size: 0.9375rem;
   line-height: 1.55;
   color: var(--home-fg-muted);
+  max-width: 66ch;
+  font-size: clamp(0.9375rem, 1.5vw, 1.0625rem);
+  line-height: 1.65;
 }
 
 /* Quick File Upload Dropzone */
@@ -87,18 +103,37 @@
     border-color 140ms var(--home-ease),
     background-color 140ms var(--home-ease),
     transform 140ms var(--home-ease);
+  position: relative;
+  min-height: 178px;
+  gap: 4px;
+  padding: 28px;
+  border: 1px dashed color-mix(in srgb, var(--home-accent) 48%, var(--home-border));
+  background:
+    linear-gradient(135deg, color-mix(in srgb, var(--home-accent) 8%, var(--home-bg-subtle)), var(--home-bg-subtle));
+  border-radius: 12px;
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--home-fg) 4%, transparent);
+}
+
+.home-upload-dropzone::before {
+  content: "";
+  width: 44px;
+  height: 44px;
+  margin-bottom: 6px;
+  border: 1px solid color-mix(in srgb, var(--home-accent) 32%, var(--home-border));
+  border-radius: 12px;
+  background:
+    linear-gradient(var(--home-accent), var(--home-accent)) 50% 58% / 18px 2px no-repeat,
+    linear-gradient(var(--home-accent), var(--home-accent)) 50% 58% / 2px 18px no-repeat,
+    color-mix(in srgb, var(--home-accent) 12%, var(--home-bg-subtle));
+  box-shadow: 0 6px 18px color-mix(in srgb, var(--home-accent) 12%, transparent);
 }
 
 .home-upload-dropzone:hover,
 .home-upload-dropzone:focus-visible,
 .home-upload-dropzone.is-drag-over {
-  border-color: var(--home-accent);
-  background: color-mix(in srgb, var(--home-accent) 9%, var(--home-bg-subtle));
-  outline: none;
-}
-
-.home-upload-dropzone:focus-visible {
-  box-shadow: 0 0 0 3px var(--home-accent-soft);
+  border-style: solid;
+  background:
+    linear-gradient(135deg, color-mix(in srgb, var(--home-accent) 13%, var(--home-bg-subtle)), var(--home-bg-subtle));
 }
 
 .home-upload-title {
@@ -106,12 +141,15 @@
   font-size: 1rem;
   font-weight: 600;
   color: var(--home-fg);
+  font-size: 1.0625rem;
+  letter-spacing: -0.01em;
 }
 
 .home-upload-hint {
   margin: 0;
   font-size: 0.8125rem;
   color: var(--home-fg-muted);
+  margin-bottom: 4px;
 }
 
 .home-upload-btn {
@@ -129,6 +167,10 @@
   line-height: 1;
   cursor: pointer;
   transition: background-color 140ms var(--home-ease), transform 140ms var(--home-ease);
+  min-width: 132px;
+  min-height: 42px;
+  border-radius: 7px;
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--home-accent) 18%, transparent);
 }
 
 .home-upload-btn:hover {
@@ -150,6 +192,8 @@
   min-height: 18px;
   font-size: 0.75rem;
   color: var(--home-fg-subtle);
+  min-height: 16px;
+  margin-top: 8px;
 }
 
 /* Section Headings & Tool Grid */
@@ -157,6 +201,7 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
+  gap: 10px;
 }
 
 .home-page-root .fluent-section-title {
@@ -167,12 +212,74 @@
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--home-fg-muted);
+  font-size: 0.75rem;
+  letter-spacing: 0.08em;
 }
 
 .home-page-root .fluent-feature-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
   gap: 14px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.home-page-root .fluent-feature-card {
+  min-height: 164px;
+  padding: 20px;
+  background: color-mix(in srgb, var(--home-bg-subtle) 72%, var(--home-bg));
+  border: 1px solid var(--home-border);
+  border-radius: 10px;
+  box-shadow: none;
+  transition: transform 160ms var(--home-ease), border-color 160ms var(--home-ease), background 160ms var(--home-ease);
+  min-height: 188px;
+}
+
+.home-page-root .fluent-feature-card:hover {
+  transform: translateY(-3px);
+  border-color: color-mix(in srgb, var(--home-accent) 45%, var(--home-border));
+  background: color-mix(in srgb, var(--home-accent) 5%, var(--home-bg-subtle));
+  box-shadow: 0 10px 24px color-mix(in srgb, #000 12%, transparent);
+}
+
+.home-page-root .fluent-feature-header {
+  margin-bottom: 8px;
+}
+
+.home-page-root .fluent-feature-heading {
+  display: flex;
+  align-items: center;
+}
+
+.home-page-root .fluent-feature-title {
+  font-size: 1.125rem;
+  font-weight: 700;
+  letter-spacing: -0.012em;
+}
+
+.home-page-root .fluent-feature-desc {
+  max-width: 34ch;
+  margin: 0 0 16px;
+  line-height: 1.55;
+}
+
+.home-page-root .fluent-feature-action {
+  align-self: flex-start;
+  width: auto;
+  min-width: 156px;
+  min-height: 38px;
+  padding: 8px 14px;
+  border: 1px solid var(--home-accent);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--home-accent);
+  font-weight: 700;
+  transition: color 140ms var(--home-ease), background 140ms var(--home-ease), transform 140ms var(--home-ease);
+}
+
+.home-page-root .fluent-feature-action:hover {
+  background: var(--home-accent);
+  color: var(--home-accent-fg);
 }
 
 /* SEO Copy Section */
@@ -184,6 +291,11 @@
   background: var(--home-bg-subtle);
   border: 1px solid var(--home-border);
   border-radius: var(--home-radius-md);
+  background: transparent;
+  border: 0;
+  border-top: 1px solid var(--home-border);
+  border-radius: 0;
+  padding: 16px 0 0;
 }
 
 .home-seo-copy p {
@@ -200,10 +312,13 @@
     padding: 16px;
     gap: 18px;
     border-radius: var(--home-radius-md);
+    min-height: auto;
+    gap: 16px;
   }
 
   .home-upload-dropzone {
     padding: 20px 14px;
+    min-height: 190px;
   }
 
   .home-upload-btn {
@@ -214,4 +329,28 @@
   .home-seo-copy {
     padding: 14px 16px;
   }
+
+  .home-page-root .fluent-feature-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .home-page-root .fluent-feature-card {
+    min-height: 0;
+  }
+
+  .home-page-root .fluent-feature-action {
+    width: 100%;
+  }
+}
+
+.home-page-root .sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
 }

@@ -1,3 +1,4 @@
+import '../../css/home.css';
 import { cn, div, h1, h2, p, button, uiClasses } from '../components/ui/dom';
 import { createFeatureGrid } from './shared';
 import { router } from '../main';
