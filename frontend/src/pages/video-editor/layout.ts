@@ -20,7 +20,7 @@ export type VideoEditorLayoutDeps = {
   zoomOut: () => void;
   resetZoom: () => void;
   resetEditor: () => void;
-  startVideoExport: () => void;
+  saveChanges: () => void;
 };
 
 export function createVideoEditorLayout(deps: VideoEditorLayoutDeps) {
@@ -40,7 +40,7 @@ export function createVideoEditorLayout(deps: VideoEditorLayoutDeps) {
     zoomOut,
     resetZoom,
     resetEditor,
-    startVideoExport,
+    saveChanges,
   } = deps;
 
   const undoBtn = document.createElement('button');
@@ -139,7 +139,7 @@ export function createVideoEditorLayout(deps: VideoEditorLayoutDeps) {
   workspace.className = 'editor-workspace';
   workspace.append(sidePanel, stage);
 
-  const modalFooter = createEditorFooter(resetEditor, startVideoExport);
+  const modalFooter = createEditorFooter(resetEditor, saveChanges);
 
   const { root, modal, fullscreenButton } = createEditorShell({
     title: 'Video Studio Pro',

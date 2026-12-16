@@ -857,6 +857,13 @@ export async function createVideoEditorPage(): Promise < HTMLElement > {
 		await videoExportController.startVideoExport();
 	}
 
+	async function saveChanges() {
+		const saved = await projectLifecycleController.persistProjectState();
+		alert(saved
+			? 'Your video editor changes were saved on this device.'
+			: 'Unable to save your video editor changes.');
+	}
+
 	function cancelVideoExport() {
 		videoExportController.cancelVideoExport();
 	}
@@ -1029,7 +1036,7 @@ export async function createVideoEditorPage(): Promise < HTMLElement > {
 			applyVideoFilters();
 		},
 		resetEditor,
-		startVideoExport,
+		saveChanges,
 	});
 	bindEditorShortcuts({
 		undo,

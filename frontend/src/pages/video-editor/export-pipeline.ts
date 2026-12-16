@@ -1,5 +1,5 @@
 import { appStore } from '../../state/appState';
-import { downloadVideoFromServer, exportVideoWithFFmpeg } from '../../api/api';
+import { downloadVideoFromServer, exportVideoWithFFmpeg, getVideoExportStatus } from '../../api/api';
 import type {
   AudioTrack,
   BlendMode,
@@ -63,46 +63,49 @@ export type VideoExportControllerDeps = {
 export function createVideoExportController(deps: VideoExportControllerDeps) {
   async function pollServerVideoExport(jobId: string, fileName: string): Promise<void> {
     while (deps.getIsRendering()) {
+      let status;
       try {
-        const status = await getVideoExportStatus(jobId);
-
-        if (status.status === 'completed') {
-          deps.setIsRendering(false);
-          deps.renderToolControls();
-          deps.updateRenderProgressUI(100);
-
-          if (status.output) {
-            await downloadVideoFromServer(
-              status.output,
-              status.fileName || fileName || 'dolomite-rendered.mp4',
-            );
-          }
-
-          alert(
-            status.message || 'The server render finished successfully.',
-          );
-          return;
-        }
-
-        if (status.status === 'failed' || status.error) {
-          deps.setIsRendering(false);
-          deps.renderToolControls();
-          deps.updateRenderProgressUI(0);
-          alert(status.error || status.message || 'Server render failed.');
-          return;
-        }
-
-        const nextProgress = typeof status.progress === 'number'
-          ? Math.max(0, Math.min(100, status.progress))
-          : status.status === 'processing'
-            ? 35
-            : 10;
-
-        deps.updateRenderProgressUI(nextProgress);
+        status = await getVideoExportStatus(jobId);
       } catch (error) {
         console.warn('Server export status poll failed:', error);
+        await new Promise((resolve) => setTimeout(resolve, 2500));
+        continue;
       }
 
+      if (status.status === 'completed') {
+        try {
+          if (!status.output) throw new Error('The server render completed without an output file.');
+          await downloadVideoFromServer(
+            status.output,
+            status.fileName || fileName || 'dolomite-rendered.mp4',
+          );
+          deps.updateRenderProgressUI(100);
+          alert(status.message || 'The server render finished and was downloaded.');
+        } catch (error) {
+          console.error('Rendered video download failed:', error);
+          deps.updateRenderProgressUI(0);
+          alert(error instanceof Error ? error.message : 'The rendered video could not be downloaded.');
+        }
+        deps.setIsRendering(false);
+        deps.renderToolControls();
+        return;
+      }
+
+      if (status.status === 'failed' || status.error) {
+        deps.setIsRendering(false);
+        deps.renderToolControls();
+        deps.updateRenderProgressUI(0);
+        alert(status.error || status.message || 'Server render failed.');
+        return;
+      }
+
+      const nextProgress = typeof status.progress === 'number'
+        ? Math.max(0, Math.min(100, status.progress))
+        : status.status === 'processing'
+          ? 35
+          : 10;
+
+      deps.updateRenderProgressUI(nextProgress);
       await new Promise((resolve) => setTimeout(resolve, 2500));
     }
   }
@@ -113,6 +116,12 @@ export function createVideoExportController(deps: VideoExportControllerDeps) {
     if (!videoFile) {
       return false;
     }
+
+    deps.setExportCancelled(false);
+    deps.setIsRendering(true);
+    deps.setRenderProgress(0);
+    deps.renderToolControls();
+    deps.updateRenderProgressUI(0);
 
     try {
       const result = await exportVideoWithFFmpeg({
@@ -172,6 +181,8 @@ export function createVideoExportController(deps: VideoExportControllerDeps) {
           result.output,
           result.fileName || 'dolomite-rendered.mp4',
         );
+      } else {
+        throw new Error('The server render completed without an output file.');
       }
 
       alert(
@@ -183,6 +194,9 @@ export function createVideoExportController(deps: VideoExportControllerDeps) {
     } catch (error) {
       console.error('Server fallback export failed:', error);
       return false;
+    } finally {
+      deps.setIsRendering(false);
+      deps.renderToolControls();
     }
   }
 
@@ -206,6 +220,12 @@ export function createVideoExportController(deps: VideoExportControllerDeps) {
     }
 
     if ((appStore.getState().mediaProcessingMode ?? 'browser') === 'server') {
+      deps.setExportCancelled(false);
+      deps.setIsRendering(true);
+      deps.setRenderProgress(0);
+      deps.renderToolControls();
+      deps.updateRenderProgressUI(0);
+
       try {
         const result = await exportVideoWithFFmpeg({
           operation: 'video-export',
@@ -254,29 +274,18 @@ export function createVideoExportController(deps: VideoExportControllerDeps) {
           return;
         }
 
-        if (result.output) {
-          try {
-            await downloadVideoFromServer(
-              result.output,
-              result.fileName || 'dolomite-rendered.mp4',
-            );
-          } catch (downloadError) {
-            console.error('Video download failed:', downloadError);
-          }
-        }
-
-        alert(
-          result.message || 'Video processing request was sent to the server.',
-        );
+        if (!result.output) throw new Error('The server render completed without an output file.');
+        await downloadVideoFromServer(result.output, result.fileName || 'dolomite-rendered.mp4');
+        deps.setRenderProgress(100);
+        alert(result.message || 'The rendered video was downloaded.');
       } catch (error) {
         console.error('Server video export failed:', error);
-
+        alert(error instanceof Error
+          ? `Server render failed: ${error.message}`
+          : 'Server render failed. Check the server connection or use browser rendering.');
+      } finally {
         deps.setIsRendering(false);
         deps.renderToolControls();
-
-        alert(
-          'Server render failed. Check the server connection or use browser rendering.',
-        );
       }
 
       return;
@@ -431,6 +440,15 @@ export function createVideoExportController(deps: VideoExportControllerDeps) {
       let blob = new Blob(deps.getRenderChunks(), { type: actualMimeType });
       deps.setRenderChunks([]);
 
+      if (!blob.size) {
+        const downloaded = await fallbackToServerExport();
+        if (!downloaded) {
+          alert('The browser render produced no video file and the server fallback failed.');
+        }
+        deps.renderToolControls();
+        return;
+      }
+
       if (actualMimeType.includes('webm') && blob.size) {
         const elapsedMs = exportStartTime
           ? Math.max(1, performance.now() - exportStartTime)
@@ -550,6 +568,8 @@ export function createVideoExportController(deps: VideoExportControllerDeps) {
   }
 
   function cancelVideoExport() {
+    if (!deps.getIsRendering()) return;
+
     const renderAnimationFrame = deps.getRenderAnimationFrame();
     if (renderAnimationFrame) {
       cancelAnimationFrame(renderAnimationFrame);
@@ -575,22 +595,6 @@ export function createVideoExportController(deps: VideoExportControllerDeps) {
     pollServerVideoExport,
     fallbackToServerExport,
   };
-}
-
-async function getVideoExportStatus(jobId: string): Promise<{
-  status: 'queued' | 'processing' | 'completed' | 'failed';
-  progress?: number;
-  output?: string;
-  fileName?: string;
-  error?: string;
-  message?: string;
-}> {
-  try {
-    const response = await fetch(`/api/video-status/${encodeURIComponent(jobId)}`);
-    return response.ok ? await response.json() : { status: 'failed', error: 'Unable to read export status.' };
-  } catch {
-    return { status: 'failed', error: 'Unable to reach the export status endpoint.' };
-  }
 }
 
 function clampExportTime(value: number, min: number, max: number): number {

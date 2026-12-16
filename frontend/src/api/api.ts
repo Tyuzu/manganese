@@ -241,6 +241,9 @@ export async function downloadVideoFromServer(path: string, fileName?: string) {
   }
 
   const blob = await response.blob();
+  if (!blob.size) {
+    throw new Error('The rendered video download was empty.');
+  }
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement('a');
   anchor.href = url;
@@ -248,7 +251,7 @@ export async function downloadVideoFromServer(path: string, fileName?: string) {
   document.body.appendChild(anchor);
   anchor.click();
   anchor.remove();
-  URL.revokeObjectURL(url);
+  window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
 
   return blob;
 }

@@ -34,9 +34,11 @@ export type ProjectLifecycleDeps = {
 };
 
 export function createProjectLifecycleController(deps: ProjectLifecycleDeps) {
-  async function persistProjectState(): Promise<void> {
+  async function persistProjectState(): Promise<boolean> {
     try {
       const projectDb = deps.getProjectDb();
+      if (!('indexedDB' in window)) return false;
+
       const result = await saveEditorProject({
         projectDb,
         videoFile: deps.getVideoFile(),
@@ -48,8 +50,10 @@ export function createProjectLifecycleController(deps: ProjectLifecycleDeps) {
       deps.setProjectDb(result.projectDb);
       deps.setCachedVideoFile(result.cachedVideoFile);
       deps.setCachedVideoDataUrl(result.cachedVideoDataUrl);
+      return true;
     } catch (error) {
       console.warn('Unable to save editor state:', error);
+      return false;
     }
   }
 

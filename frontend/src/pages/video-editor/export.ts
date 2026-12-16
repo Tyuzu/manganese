@@ -88,6 +88,7 @@ export function createExportPanel(deps: ExportRendererDeps) {
   cancelBtn.type = 'button';
   cancelBtn.className = 'export-cancel-btn';
   cancelBtn.textContent = 'Cancel Rendering';
+  cancelBtn.disabled = !isRendering;
   cancelBtn.onclick = cancelVideoExport;
 
   const progressContainer = document.createElement('div');
