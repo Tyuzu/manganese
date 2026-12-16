@@ -58,6 +58,26 @@ export function parseCubeLut(
   };
 }
 
+export function cubeLutToColorMatrix(lut: { size: number; values: number[] }): number[] {
+  const { size, values } = lut;
+  const sample = (red: number, green: number, blue: number) => {
+    const index = ((blue * size * size) + (green * size) + red) * 3;
+    return values.slice(index, index + 3);
+  };
+  const black = sample(0, 0, 0);
+  const red = sample(size - 1, 0, 0);
+  const green = sample(0, size - 1, 0);
+  const blue = sample(0, 0, size - 1);
+  const rows = [0, 1, 2].map((channel) => [
+    red[channel] - black[channel],
+    green[channel] - black[channel],
+    blue[channel] - black[channel],
+    0,
+    black[channel],
+  ]);
+  return [...rows[0], ...rows[1], ...rows[2], 0, 0, 0, 0, 1];
+}
+
 export function getSupportedRecorderMimeType(
   format: 'webm' | 'mp4',
 ): string | null {
@@ -312,7 +332,7 @@ export function drawExportFrame(
 
   ctx.save();
 
-  ctx.filter = videoElement.style.filter || 'none';
+  ctx.filter = (videoElement.style.filter || 'none').replace(/\s*url\([^)]*\)/g, '') || 'none';
 
   ctx.translate(width / 2, height / 2);
 

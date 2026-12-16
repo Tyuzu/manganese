@@ -17,48 +17,69 @@ export type VideoEditorPanelsDeps = {
   toolContainer: HTMLElement;
   filters: VideoFilters;
   volume: number;
+  getVolume: () => number;
   setVolume: (next: number) => void;
   audioTracks: AudioTrack[];
+  getAudioTracks: () => AudioTrack[];
   setAudioTracks: (next: AudioTrack[]) => void;
+  syncAudioTracks: () => void;
   captionTracks: CaptionTrack[];
+  getCaptionTracks: () => CaptionTrack[];
   setCaptionTracks: (next: CaptionTrack[]) => void;
   captionSegments: TimedCaption[];
+  getCaptionSegments: () => TimedCaption[];
   setCaptionSegments: (next: TimedCaption[]) => void;
   captionText: string;
+  getCaptionText: () => string;
   setCaptionText: (next: string) => void;
   activeCaptionTrackId: number | null;
+  getActiveCaptionTrackId: () => number | null;
   setActiveCaptionTrackId: (next: number | null) => void;
   captionSize: number;
+  getCaptionSize: () => number;
   setCaptionSize: (next: number) => void;
   captionWeight: string;
+  getCaptionWeight: () => string;
   setCaptionWeight: (next: string) => void;
   captionBg: string;
+  getCaptionBg: () => string;
   setCaptionBg: (next: string) => void;
   captionShadow: boolean;
+  getCaptionShadow: () => boolean;
   setCaptionShadow: (next: boolean) => void;
   setCaptionX: (next: number) => void;
   setCaptionY: (next: number) => void;
   currentTime: number;
+  getCurrentTime: () => number;
   duration: number;
+  getDuration: () => number;
   rotation: number;
+  getRotation: () => number;
   setRotation: (next: number) => void;
   flipH: boolean;
+  getFlipH: () => boolean;
   setFlipH: (next: boolean) => void;
   flipV: boolean;
+  getFlipV: () => boolean;
   setFlipV: (next: boolean) => void;
   setPreviewQuality: (next: VideoEditorState['previewQuality']) => void;
   activeMaskTool: MaskType;
+  getActiveMaskTool: () => MaskType;
   setActiveMaskTool: (next: MaskType) => void;
   masks: MaskItem[];
+  getMasks: () => MaskItem[];
   setMasks: (next: MaskItem[]) => void;
   setPendingMask: (next: MaskItem | null) => void;
   cubeLut: VideoEditorState['cubeLut'];
+  getCubeLut: () => VideoEditorState['cubeLut'];
   setCubeLut: (next: VideoEditorState['cubeLut']) => void;
+  applyCubeLut: () => void;
   setAspectRatio: (next: VideoEditorState['aspectRatio']) => void;
   updateTransforms: () => void;
   getCurrentCaptionStyle: () => CaptionStyle;
   ensureCaptionTrack: () => CaptionTrack;
   syncCurrentCaptionTrack: () => void;
+  applyActiveCaptionEdits: (updateText?: boolean, updateStyle?: boolean) => void;
   importSubtitleFile: (file: File) => Promise<void>;
   exportSubtitleFile: () => void;
   pushState: () => void;
@@ -246,49 +267,34 @@ export function createVideoEditorPanels(deps: VideoEditorPanelsDeps) {
   const {
     toolContainer,
     filters,
-    volume,
     setVolume,
-    audioTracks,
     setAudioTracks,
-    captionTracks,
+    syncAudioTracks,
     setCaptionTracks,
-    captionSegments,
     setCaptionSegments,
-    captionText,
     setCaptionText,
-    activeCaptionTrackId,
     setActiveCaptionTrackId,
-    captionSize,
     setCaptionSize,
-    captionWeight,
     setCaptionWeight,
-    captionBg,
     setCaptionBg,
-    captionShadow,
     setCaptionShadow,
     setCaptionX,
     setCaptionY,
-    currentTime,
-    duration,
-    rotation,
     setRotation,
-    flipH,
     setFlipH,
-    flipV,
     setFlipV,
     setPreviewQuality,
-    activeMaskTool,
     setActiveMaskTool,
-    masks,
     setMasks,
     setPendingMask,
-    cubeLut,
     setCubeLut,
+    applyCubeLut,
     setAspectRatio,
     updateTransforms,
     getCurrentCaptionStyle,
     ensureCaptionTrack,
     syncCurrentCaptionTrack,
+    applyActiveCaptionEdits,
     importSubtitleFile,
     exportSubtitleFile,
     pushState,
@@ -409,17 +415,17 @@ export function createVideoEditorPanels(deps: VideoEditorPanelsDeps) {
     const transformGrid = div(
       { className: 'transform-grid mt-sm' },
       createPresetButton('Rotate 90°', () => {
-        setRotation((rotation + 90) % 360);
+        setRotation((deps.getRotation() + 90) % 360);
         updateTransforms();
         commit();
       }),
       createPresetButton('Flip Horizontal', () => {
-        setFlipH(!flipH);
+        setFlipH(!deps.getFlipH());
         updateTransforms();
         commit();
       }),
       createPresetButton('Flip Vertical', () => {
-        setFlipV(!flipV);
+        setFlipV(!deps.getFlipV());
         updateTransforms();
         commit();
       }),
@@ -453,12 +459,13 @@ export function createVideoEditorPanels(deps: VideoEditorPanelsDeps) {
           return;
         }
         setCubeLut(parsed);
+        applyCubeLut();
         commit({ rerender: true });
       });
     });
 
-    const lutStatus = cubeLut
-      ? div({ className: 'helper-text-light' }, `Loaded LUT: ${cubeLut.size}³`)
+    const lutStatus = deps.getCubeLut()
+      ? div({ className: 'helper-text-light' }, `Loaded LUT: ${deps.getCubeLut()!.size}³`)
       : div({ className: 'helper-text' }, 'No LUT loaded');
 
     toolContainer.append(
@@ -469,7 +476,7 @@ export function createVideoEditorPanels(deps: VideoEditorPanelsDeps) {
       p({ className: 'section-title mt-lg' }, 'Shape Masks'),
       p(
         { className: 'helper-text' },
-        `Selected shape: ${activeMaskTool}`,
+        `Selected shape: ${deps.getActiveMaskTool()}`,
       ),
       maskToolGrid,
       div(
@@ -477,7 +484,7 @@ export function createVideoEditorPanels(deps: VideoEditorPanelsDeps) {
         createPresetButton('Add Mask', () => {
           const newMask: MaskItem = {
             id: createEntityId(),
-            type: activeMaskTool,
+            type: deps.getActiveMaskTool(),
             x: 50,
             y: 50,
             width: 45,
@@ -494,7 +501,7 @@ export function createVideoEditorPanels(deps: VideoEditorPanelsDeps) {
               { x: 25, y: 72 },
             ],
           };
-          setMasks([...masks, newMask]);
+          setMasks([...deps.getMasks(), newMask]);
           setPendingMask(null);
           applyMaskOverlay();
           commit();
@@ -522,7 +529,7 @@ export function createVideoEditorPanels(deps: VideoEditorPanelsDeps) {
       ),
       p(
         { className: 'helper-text' },
-        'LUTs and preview quality are saved in the project. Actual LUT color processing and reduced-resolution decoding need a dedicated preview renderer.',
+        'The imported LUT applies a color-matrix approximation from its RGB corner values. Reduced preview scales the render surface down and pixel-upscales it; source decode and export resolution are unchanged.',
       ),
     );
   }
@@ -533,6 +540,7 @@ export function createVideoEditorPanels(deps: VideoEditorPanelsDeps) {
       setVolume(clamped);
       videoElement.volume = clamped;
       volumeSlider.value = String(clamped);
+      syncAudioTracks();
       if (rerender) {
         commit({ rerender: true });
       }
@@ -548,17 +556,18 @@ export function createVideoEditorPanels(deps: VideoEditorPanelsDeps) {
           dataUrl,
           volume: 1,
           trimStart: 0,
-          trimEnd: duration || 0,
+          trimEnd: deps.getDuration() || 0,
           enabled: true,
         };
-        setAudioTracks([...audioTracks, nextTrack]);
+        setAudioTracks([...deps.getAudioTracks(), nextTrack]);
+        syncAudioTracks();
         commit({ rerender: true });
       });
     };
 
     const trackList = div(
       { className: 'audio-track-list' },
-      ...audioTracks.map((track) =>
+      ...deps.getAudioTracks().map((track) =>
         div(
           { className: 'audio-track-card' },
           div(
@@ -567,9 +576,24 @@ export function createVideoEditorPanels(deps: VideoEditorPanelsDeps) {
             button(
               {
                 type: 'button',
+                className: 'editor-preset-btn audio-track-toggle-btn',
+                onclick: () => {
+                  setAudioTracks(deps.getAudioTracks().map((item) =>
+                    item.id === track.id ? { ...item, enabled: !item.enabled } : item,
+                  ));
+                  syncAudioTracks();
+                  commit({ rerender: true });
+                },
+              },
+              track.enabled ? 'Mute' : 'Enable',
+            ),
+            button(
+              {
+                type: 'button',
                 className: 'remove-track-btn',
                 onclick: () => {
-                  setAudioTracks(audioTracks.filter((item) => item.id !== track.id));
+                  setAudioTracks(deps.getAudioTracks().filter((item) => item.id !== track.id));
+                  syncAudioTracks();
                   commit({ rerender: true });
                 },
               },
@@ -579,10 +603,11 @@ export function createVideoEditorPanels(deps: VideoEditorPanelsDeps) {
           createSliderControl('Level (%)', track.volume * 100, 0, 200, (value) => {
             const clampedLevel = Math.max(0, Math.min(2, value / 100));
             setAudioTracks(
-              audioTracks.map((item) =>
+              deps.getAudioTracks().map((item) =>
                 item.id === track.id ? { ...item, volume: clampedLevel } : item,
               ),
             );
+            syncAudioTracks();
             commit();
           }),
         ),
@@ -591,7 +616,7 @@ export function createVideoEditorPanels(deps: VideoEditorPanelsDeps) {
 
     toolContainer.append(
       p({ className: 'section-title' }, 'Master Audio Controls'),
-      createSliderControl('Volume (%)', volume * 100, 0, 100, (value) =>
+      createSliderControl('Volume (%)', deps.getVolume() * 100, 0, 100, (value) =>
         applyMasterVolume(value / 100),
       ),
       div(
@@ -607,7 +632,7 @@ export function createVideoEditorPanels(deps: VideoEditorPanelsDeps) {
         { className: 'audio-layers-section' },
         p({ className: 'section-title' }, 'Audio Layers'),
         createPresetButton('Add Audio Track', addAudioTrack),
-        audioTracks.length ? trackList : null,
+        deps.getAudioTracks().length ? trackList : null,
       ),
     );
   }
@@ -615,7 +640,7 @@ export function createVideoEditorPanels(deps: VideoEditorPanelsDeps) {
   function renderCaptionsTab() {
     const captionFeedback = createFeedbackBanner('caption-feedback helper-text');
 
-    let currentTracks = captionTracks;
+    let currentTracks = deps.getCaptionTracks();
     if (currentTracks.length === 0) {
       currentTracks = [
         {
@@ -623,17 +648,17 @@ export function createVideoEditorPanels(deps: VideoEditorPanelsDeps) {
           label: 'Primary Captions',
           color: '#a78bfa',
           enabled: true,
-          segments: cloneCaptionSegments(captionSegments),
+          segments: cloneCaptionSegments(deps.getCaptionSegments()),
         },
       ];
       setCaptionTracks(currentTracks);
     }
 
     const activeTrack =
-      currentTracks.find((track) => track.id === activeCaptionTrackId) ??
+      currentTracks.find((track) => track.id === deps.getActiveCaptionTrackId()) ??
       currentTracks[0];
 
-    if (activeTrack && activeTrack.id !== activeCaptionTrackId) {
+    if (activeTrack && activeTrack.id !== deps.getActiveCaptionTrackId()) {
       setActiveCaptionTrackId(activeTrack.id);
       setCaptionSegments(cloneCaptionSegments(activeTrack.segments));
     }
@@ -641,10 +666,11 @@ export function createVideoEditorPanels(deps: VideoEditorPanelsDeps) {
     const textInput = input({
       type: 'text',
       placeholder: 'Subtitle / caption text...',
-      value: captionText,
+      value: deps.getCaptionText(),
       className: 'caption-text-input',
       oninput: (event: Event) => {
         setCaptionText((event.target as HTMLInputElement).value);
+        applyActiveCaptionEdits(true, false);
         updateCaptions();
       },
       onchange: () => {
@@ -655,9 +681,10 @@ export function createVideoEditorPanels(deps: VideoEditorPanelsDeps) {
 
     const weightDropdown = createSelectDropdown(
       FONT_WEIGHTS,
-      captionWeight,
+      deps.getCaptionWeight(),
       (value) => {
         setCaptionWeight(value);
+        applyActiveCaptionEdits(false, true);
         updateCaptions();
         commit();
       },
@@ -665,9 +692,10 @@ export function createVideoEditorPanels(deps: VideoEditorPanelsDeps) {
 
     const backgroundDropdown = createSelectDropdown(
       CAPTION_BACKGROUNDS,
-      captionBg,
+      deps.getCaptionBg(),
       (value) => {
         setCaptionBg(value);
+        applyActiveCaptionEdits(false, true);
         updateCaptions();
         commit();
       },
@@ -681,7 +709,7 @@ export function createVideoEditorPanels(deps: VideoEditorPanelsDeps) {
         if (!chosenTrack) return;
         setActiveCaptionTrackId(chosenTrack.id);
         setCaptionSegments(cloneCaptionSegments(chosenTrack.segments));
-        setCaptionText(chosenTrack.segments[0]?.text ?? captionText);
+        setCaptionText(chosenTrack.segments[0]?.text ?? deps.getCaptionText());
         updateCaptions();
         renderToolControls();
       },
@@ -743,8 +771,9 @@ export function createVideoEditorPanels(deps: VideoEditorPanelsDeps) {
           label({ className: 'caption-label' }, 'Caption Content'),
           textInput,
         ),
-        createSliderControl('Font Size (px)', captionSize, 12, 64, (value) => {
+        createSliderControl('Font Size (px)', deps.getCaptionSize(), 12, 64, (value) => {
           setCaptionSize(value);
+          applyActiveCaptionEdits(false, true);
           updateCaptions();
         }),
         div(
@@ -760,13 +789,15 @@ export function createVideoEditorPanels(deps: VideoEditorPanelsDeps) {
         div(
           { className: 'button-pair-grid' },
           createPresetButton('Toggle Shadow', () => {
-            setCaptionShadow(!captionShadow);
+            setCaptionShadow(!deps.getCaptionShadow());
+            applyActiveCaptionEdits(false, true);
             updateCaptions();
             commit();
           }),
           createPresetButton('Center Position', () => {
             setCaptionX(50);
             setCaptionY(85);
+            applyActiveCaptionEdits(false, true);
             updateCaptions();
             commit();
           }),
@@ -774,7 +805,8 @@ export function createVideoEditorPanels(deps: VideoEditorPanelsDeps) {
         div(
           { className: 'button-pair-grid' },
           createPresetButton('Add Timed Cue', () => {
-            const start = Math.max(0, currentTime);
+            const start = Math.max(0, deps.getCurrentTime());
+            const duration = deps.getDuration();
             const end = Math.min(duration || start + 3, start + 3);
             if (end <= start) {
               captionFeedback.setMessage(
@@ -790,7 +822,7 @@ export function createVideoEditorPanels(deps: VideoEditorPanelsDeps) {
               id: nextId,
               start,
               end,
-              text: captionText || 'New caption',
+              text: deps.getCaptionText() || 'New caption',
               style: getCurrentCaptionStyle(),
             };
             const nextSegments = [...track.segments, cue].sort(

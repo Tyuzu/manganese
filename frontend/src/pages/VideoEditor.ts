@@ -49,6 +49,7 @@ import {
 	syncPlaybackButton,
 	togglePlayback,
 } from './video-editor/transport';
+import { cubeLutToColorMatrix } from './video-editor/rendering';
 import {
 	createTimelinePanel
 } from './video-editor/timeline';
@@ -64,6 +65,7 @@ import {
 import {
 	createVideoSourceController
 } from './video-editor/source';
+import { createAudioTrackPlayback } from './video-editor/audio-tracks';
 import {
 	createEditorControls
 } from './video-editor/controls';
@@ -103,6 +105,7 @@ export async function createVideoEditorPage(): Promise < HTMLElement > {
 	let setEditorReady = (_ready: boolean) => {};
 	let uploadPrompt: HTMLElement | null = null;
 	let setUploadFeedback = (_message: string, _isError = false) => {};
+	let syncAudioTracks = () => {};
 	let isPlaying = false;
 	let currentTime = 0;
 	let duration = 0;
@@ -184,10 +187,12 @@ export async function createVideoEditorPage(): Promise < HTMLElement > {
 		getCaptionX: () => captionX,
 		setCaptionX: (value: number) => {
 			captionX = value;
+			applyActiveCaptionEdits(false, true);
 		},
 		getCaptionY: () => captionY,
 		setCaptionY: (value: number) => {
 			captionY = value;
+			applyActiveCaptionEdits(false, true);
 		},
 		pushState,
 		applyVideoFilters,
@@ -316,6 +321,17 @@ export async function createVideoEditorPage(): Promise < HTMLElement > {
 		currentTrack.segments = cloneCaptionSegments(captionSegments);
 		currentTrack.label = currentTrack.label || 'Captions';
 	}
+	function applyActiveCaptionEdits(updateText = false, updateStyle = false) {
+		const activeTrack = ensureCaptionTrack();
+		const activeCue = activeTrack.segments.find(
+			(segment) => currentTime >= segment.start && currentTime <= segment.end,
+		);
+		if (!activeCue) return;
+		if (updateText) activeCue.text = captionText;
+		if (updateStyle) activeCue.style = getCurrentCaptionStyle();
+		captionSegments = cloneCaptionSegments(activeTrack.segments);
+		updateCaptions();
+	}
 
 	function renderTimelineRows() {
 		const rows: HTMLElement[] = [videoTrackSegment];
@@ -439,7 +455,11 @@ export async function createVideoEditorPage(): Promise < HTMLElement > {
 		videoElement.volume = volume;
 		volumeSlider.value = String(volume);
 		setAspectRatio(aspectRatio);
+		videoElement.style.imageRendering = previewQuality === '1' ? 'auto' : 'pixelated';
+		videoElement.dataset.previewQuality = previewQuality;
 		updateTransforms();
+		applyCubeLut();
+		syncAudioTracks();
 		updateCaptions();
 		updateTrimMarkers();
 		applyVideoFilters();
@@ -595,15 +615,47 @@ export async function createVideoEditorPage(): Promise < HTMLElement > {
 	}
 
 	function applyVideoFilters() {
-		const scaleX = (flipH ? -1 : 1) * viewportZoom.zoomLevel;
-		const scaleY = (flipV ? -1 : 1) * viewportZoom.zoomLevel;
+		const qualityScale = Number(previewQuality);
+		const upscaleForPreview = 1 / qualityScale;
+		const scaleX = (flipH ? -1 : 1) * viewportZoom.zoomLevel * upscaleForPreview;
+		const scaleY = (flipV ? -1 : 1) * viewportZoom.zoomLevel * upscaleForPreview;
 		const exposureBoost = filters.exposure / 100;
 		const brightness = clampValue(filters.brightness * exposureBoost, 0, 200, );
 		const contrast = clampValue(filters.contrast, 0, 250, );
 		const saturation = clampValue(filters.saturate, 0, 250, );
-		videoElement.style.filter = [`brightness(${brightness}%)`, `contrast(${contrast}%)`, `saturate(${saturation}%)`, `hue-rotate(${filters.temperature + filters.tint}deg)`, `blur(${clampValue(filters.blur, 0, 20)}px)`, `grayscale(${clampValue(filters.grayscale, 0, 100)}%)`, `sepia(${clampValue(filters.sepia, 0, 100)}%)`, ].join(' ');
+		const filterStack = [`brightness(${brightness}%)`, `contrast(${contrast}%)`, `saturate(${saturation}%)`, `hue-rotate(${filters.temperature + filters.tint}deg)`, `blur(${clampValue(filters.blur, 0, 20)}px)`, `grayscale(${clampValue(filters.grayscale, 0, 100)}%)`, `sepia(${clampValue(filters.sepia, 0, 100)}%)`];
+		if (cubeLut) filterStack.push('url(#video-editor-cube-lut)');
+		videoElement.style.filter = filterStack.join(' ');
 		videoElement.style.transform = [`translate(${viewportZoom.panX}px, ${viewportZoom.panY}px)`, `rotate(${rotation}deg)`, `scale(${scaleX}, ${scaleY})`, ].join(' ');
+		videoElement.style.width = qualityScale < 1 ? `${qualityScale * 100}%` : '';
+		videoElement.style.height = qualityScale < 1 ? `${qualityScale * 100}%` : '';
+		videoElement.style.imageRendering = qualityScale < 1 ? 'pixelated' : 'auto';
 		applyMaskOverlay();
+	}
+
+	function applyCubeLut() {
+		const existing = videoContainer.querySelector('#video-editor-cube-lut-defs');
+		existing?.remove();
+		if (!cubeLut) {
+			applyVideoFilters();
+			return;
+		}
+		const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+		svg.id = 'video-editor-cube-lut-defs';
+		svg.setAttribute('aria-hidden', 'true');
+		svg.style.position = 'absolute';
+		svg.style.width = '0';
+		svg.style.height = '0';
+		const filter = document.createElementNS('http://www.w3.org/2000/svg', 'filter');
+		filter.id = 'video-editor-cube-lut';
+		filter.setAttribute('color-interpolation-filters', 'sRGB');
+		const matrix = document.createElementNS('http://www.w3.org/2000/svg', 'feColorMatrix');
+		matrix.setAttribute('type', 'matrix');
+		matrix.setAttribute('values', cubeLutToColorMatrix(cubeLut).join(' '));
+		filter.append(matrix);
+		svg.append(filter);
+		videoContainer.append(svg);
+		applyVideoFilters();
 	}
 
 	function updateTransforms() {
@@ -697,6 +749,7 @@ export async function createVideoEditorPage(): Promise < HTMLElement > {
 		},
 		setAudioTracks: (next) => {
 			audioTracks = next;
+			syncAudioTracks();
 		},
 		setCaptionTracks: (next) => {
 			captionTracks = next;
@@ -1083,10 +1136,17 @@ export async function createVideoEditorPage(): Promise < HTMLElement > {
 		applyVideoFilters,
 		filters,
 	});
+	const audioTrackPlayback = createAudioTrackPlayback({
+		video: videoElement,
+		getTracks: () => audioTracks,
+		getMasterVolume: () => volume,
+	});
+	syncAudioTracks = audioTrackPlayback.sync;
 	const editorPanels = createVideoEditorPanels({
 		toolContainer,
 		filters,
 		volume,
+		getVolume: () => volume,
 		setVolume: (next) => {
 			volume = next;
 			videoElement.volume = volume;
@@ -1095,38 +1155,49 @@ export async function createVideoEditorPage(): Promise < HTMLElement > {
 			}
 		},
 		audioTracks,
+		getAudioTracks: () => audioTracks,
+		syncAudioTracks: () => audioTrackPlayback.sync(),
 		setAudioTracks: (next) => {
 			audioTracks = next;
+			syncAudioTracks();
 		},
 		captionTracks,
+		getCaptionTracks: () => captionTracks,
 		setCaptionTracks: (next) => {
 			captionTracks = next;
 		},
 		captionSegments,
+		getCaptionSegments: () => captionSegments,
 		setCaptionSegments: (next) => {
 			captionSegments = next;
 		},
 		captionText,
+		getCaptionText: () => captionText,
 		setCaptionText: (next) => {
 			captionText = next;
 		},
 		activeCaptionTrackId,
+		getActiveCaptionTrackId: () => activeCaptionTrackId,
 		setActiveCaptionTrackId: (next) => {
 			activeCaptionTrackId = next;
 		},
 		captionSize,
+		getCaptionSize: () => captionSize,
 		setCaptionSize: (next) => {
 			captionSize = next;
 		},
 		captionWeight,
+		getCaptionWeight: () => captionWeight,
 		setCaptionWeight: (next) => {
 			captionWeight = next;
 		},
 		captionBg,
+		getCaptionBg: () => captionBg,
 		setCaptionBg: (next) => {
 			captionBg = next;
 		},
 		captionShadow,
+		getCaptionShadow: () => captionShadow,
 		setCaptionShadow: (next) => {
 			captionShadow = next;
 		},
@@ -1137,27 +1208,36 @@ export async function createVideoEditorPage(): Promise < HTMLElement > {
 			captionY = next;
 		},
 		currentTime,
+		getCurrentTime: () => currentTime,
 		duration,
+		getDuration: () => duration,
 		rotation,
+		getRotation: () => rotation,
 		setRotation: (next) => {
 			rotation = next;
 		},
 		flipH,
+		getFlipH: () => flipH,
 		setFlipH: (next) => {
 			flipH = next;
 		},
 		flipV,
+		getFlipV: () => flipV,
 		setFlipV: (next) => {
 			flipV = next;
 		},
 		setPreviewQuality: (next) => {
 			previewQuality = next;
+			videoElement.dataset.previewQuality = next;
+			applyVideoFilters();
 		},
 		activeMaskTool,
+		getActiveMaskTool: () => activeMaskTool,
 		setActiveMaskTool: (next) => {
 			activeMaskTool = next;
 		},
 		masks,
+		getMasks: () => masks,
 		setMasks: (next) => {
 			masks = next;
 		},
@@ -1165,14 +1245,17 @@ export async function createVideoEditorPage(): Promise < HTMLElement > {
 			pendingMask = next;
 		},
 		cubeLut,
+		getCubeLut: () => cubeLut,
 		setCubeLut: (next) => {
 			cubeLut = next;
 		},
+		applyCubeLut,
 		setAspectRatio,
 		updateTransforms,
 		getCurrentCaptionStyle,
 		ensureCaptionTrack,
 		syncCurrentCaptionTrack,
+		applyActiveCaptionEdits,
 		importSubtitleFile,
 		exportSubtitleFile,
 		pushState,
