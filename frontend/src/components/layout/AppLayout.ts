@@ -33,6 +33,11 @@ export function renderLayout(): HTMLElement {
 
     if (!mobileEditorTitleRow) return;
 
+    if (mobileEditorTitlePlaceholder?.parentNode && document.fullscreenElement?.contains(mobileEditorTitlePlaceholder)) {
+      mobileEditorTitlePlaceholder.parentNode.insertBefore(mobileEditorTitleRow, mobileEditorTitlePlaceholder);
+      return;
+    }
+
     if (window.matchMedia('(max-width: 760px)').matches) {
       const mobileHeader = headerEl.querySelector<HTMLElement>('.nav-mobile-header');
       const menuButton = mobileHeader?.querySelector('.nav-toggle');
@@ -70,10 +75,13 @@ export function renderLayout(): HTMLElement {
   });
 
   const onResize = () => syncMobileEditorTitleRow();
+  const onFullscreenChange = () => syncMobileEditorTitleRow();
   window.addEventListener('resize', onResize);
+  document.addEventListener('fullscreenchange', onFullscreenChange);
   (container as any).__unsubscribe = () => {
     unsubscribe();
     window.removeEventListener('resize', onResize);
+    document.removeEventListener('fullscreenchange', onFullscreenChange);
     restoreMobileEditorTitleRow();
   };
   (container as any).__pageHost = pageHost;

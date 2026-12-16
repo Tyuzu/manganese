@@ -19,6 +19,7 @@ export function createRouter(mountId = 'app') {
   const routes: RouteRecord[] = [];
   let navigationVersion = 0;
   let destroyed = false;
+  let loadingOverlay: HTMLElement | null = null;
 
   const popstateHandler = () => { void handleRoute(); };
   const documentClickHandler = (e: MouseEvent) => {
@@ -61,6 +62,8 @@ export function createRouter(mountId = 'app') {
   async function handleRoute(): Promise<void> {
     if (destroyed) return;
     const routeVersion = ++navigationVersion;
+    loadingOverlay?.remove();
+    loadingOverlay = null;
     const currentPath = window.location.pathname;
     const state = appStore.getState();
     const isAuthenticated = authSelectors.isAuthenticated(state);
@@ -87,14 +90,23 @@ export function createRouter(mountId = 'app') {
       });
 
       const app = getMount();
+      let routeLoadingOverlay: HTMLElement | null = null;
       try {
         const viewResult = route.handler(params);
         if (viewResult instanceof Promise && app) {
-          app.replaceChildren(div({ className: 'route-card route-skeleton' },
-            div({ className: 'route-skeleton-bar' }),
-            div({ className: 'route-skeleton-bar is-short' }),
-            h2({ className: 'route-loading-title' }, 'Loading editor tools...')
-          ));
+          routeLoadingOverlay = div({ className: 'route-loading-overlay', role: 'presentation' },
+            div({
+              className: 'route-loading-dialog',
+              role: 'dialog',
+              'aria-modal': 'true',
+              'aria-labelledby': `route-loading-title-${routeVersion}`,
+            },
+            div({ className: 'route-loading-spinner', 'aria-hidden': 'true' }),
+            h2({ className: 'route-loading-title', id: `route-loading-title-${routeVersion}` }, 'Loading editor tools...')
+            )
+          );
+          loadingOverlay = routeLoadingOverlay;
+          app.append(routeLoadingOverlay);
           await viewResult;
           if (destroyed || routeVersion !== navigationVersion || window.location.pathname !== currentPath) return;
         }
@@ -103,6 +115,9 @@ export function createRouter(mountId = 'app') {
         console.error('Failed to load route chunk or handler:', err);
         const mount = getMount();
         if (mount) mount.replaceChildren(createErrorCard('Error', 'Failed to load page component.'));
+      } finally {
+        routeLoadingOverlay?.remove();
+        if (loadingOverlay === routeLoadingOverlay) loadingOverlay = null;
       }
       return;
     }

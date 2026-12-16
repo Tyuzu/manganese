@@ -50,13 +50,40 @@
   background-color: #3b82f6; /* blue-500 */
 }
 
-.route-skeleton { display: grid; gap: 0.75rem; }
-.route-skeleton-bar {
-  height: 1rem;
-  border-radius: 999px;
-  background: linear-gradient(90deg, #e2e8f0 25%, #f8fafc 50%, #e2e8f0 75%);
-  background-size: 200% 100%;
-  animation: route-skeleton-pulse 1.2s infinite;
+.route-loading-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  display: grid;
+  place-items: center;
+  padding: 1.5rem;
+  background: rgba(15, 23, 42, 0.32);
+  backdrop-filter: blur(3px);
 }
-.route-skeleton-bar.is-short { width: 62%; }
-@keyframes route-skeleton-pulse { to { background-position: -200% 0; } }
+
+.route-loading-dialog {
+  display: grid;
+  justify-items: center;
+  gap: 1rem;
+  min-width: min(18rem, 100%);
+  padding: 2rem 2.5rem;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  border-radius: 1rem;
+  background: #ffffff;
+  box-shadow: 0 24px 64px rgba(15, 23, 42, 0.2);
+}
+
+.route-loading-spinner {
+  width: 2.25rem;
+  height: 2.25rem;
+  border: 3px solid #dbeafe;
+  border-top-color: #2563eb;
+  border-radius: 50%;
+  animation: route-loading-spin 0.8s linear infinite;
+}
+
+@keyframes route-loading-spin { to { transform: rotate(360deg); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .route-loading-spinner { animation-duration: 2s; }
+}
