@@ -99,6 +99,10 @@ export async function createVideoEditorPage(): Promise < HTMLElement > {
 	// ============================================================
 	let videoFile: File | null = null;
 	let videoUrl: string | null = null;
+	let isVideoReady = false;
+	let setEditorReady = (_ready: boolean) => {};
+	let uploadPrompt: HTMLElement | null = null;
+	let setUploadFeedback = (_message: string, _isError = false) => {};
 	let isPlaying = false;
 	let currentTime = 0;
 	let duration = 0;
@@ -614,7 +618,7 @@ export async function createVideoEditorPage(): Promise < HTMLElement > {
 	}
 
 	function togglePlay() {
-		togglePlayback(videoElement, syncPlaybackUI);
+		togglePlayback(videoElement, syncPlaybackUI, trimStart, trimEnd);
 	}
 
 	function stepFrames(delta: number) {
@@ -653,6 +657,12 @@ export async function createVideoEditorPage(): Promise < HTMLElement > {
 		videoContainer,
 		maskOverlay,
 		captionOverlay,
+		getUploadPrompt: () => uploadPrompt,
+		setUploadFeedback: (message, isError) => setUploadFeedback(message, isError),
+		setVideoReady: (ready) => {
+			isVideoReady = ready;
+			setEditorReady(ready);
+		},
 		seekSlider,
 		playheadLine,
 		getVideoUrl: () => videoUrl,
@@ -972,14 +982,17 @@ export async function createVideoEditorPage(): Promise < HTMLElement > {
 			volumeSlider,
 		});
 	}
-	const fileInput = createVideoUploadDropzone({
+	const videoUploadDropzone = createVideoUploadDropzone({
 		videoContainer,
 		onFileSelected: handleVideoUpload,
 		onVideoDropped: (file) => {
 			projectHistory.resetHistory();
 			videoSourceController.setVideoFile(file);
 		},
-	}).fileInput;
+	});
+	uploadPrompt = videoUploadDropzone.emptyState;
+	setUploadFeedback = videoUploadDropzone.setFeedback;
+	const fileInput = videoUploadDropzone.fileInput;
 	const toolContainer = div({
 		className: 'tool-container',
 	});
@@ -1014,7 +1027,8 @@ export async function createVideoEditorPage(): Promise < HTMLElement > {
 		timelineTrackArea,
 	});
 	const {
-		root
+		root,
+		setVideoReady,
 	} = createVideoEditorLayout({
 		fileInput,
 		interactionToggleButton,
@@ -1038,6 +1052,7 @@ export async function createVideoEditorPage(): Promise < HTMLElement > {
 		resetEditor,
 		saveChanges,
 	});
+	setEditorReady = setVideoReady;
 	bindEditorShortcuts({
 		undo,
 		redo,
@@ -1268,6 +1283,7 @@ function renderTimelineTab() {
 
 	function renderToolControls() {
 		toolContainer.replaceChildren();
+		if (!isVideoReady) return;
 		renderTimelineRows();
 		renderProgressLabel = null;
 		renderProgressFill = null;

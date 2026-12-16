@@ -9,6 +9,9 @@ export type VideoSourceControllerDeps = {
   videoContainer: HTMLDivElement;
   maskOverlay: HTMLElement;
   captionOverlay: HTMLElement;
+  getUploadPrompt: () => HTMLElement | null;
+  setUploadFeedback: (message: string, isError?: boolean) => void;
+  setVideoReady: (ready: boolean) => void;
   seekSlider: HTMLInputElement;
   playheadLine: HTMLElement;
   getVideoUrl: () => string | null;
@@ -73,7 +76,17 @@ export type VideoSourceControllerDeps = {
 };
 
 export function createVideoSourceController(deps: VideoSourceControllerDeps) {
+  let loadRequestId = 0;
+  const loadingStatus = document.createElement('div');
+  loadingStatus.className = 'video-load-status';
+  loadingStatus.setAttribute('role', 'status');
+  loadingStatus.setAttribute('aria-live', 'polite');
+
   function flushVideoSession(): void {
+    loadRequestId += 1;
+    deps.setVideoReady(false);
+    deps.videoElement.onloadedmetadata = null;
+    deps.videoElement.onerror = null;
     flushVideoSessionController({
       videoElement: deps.videoElement,
       videoContainer: deps.videoContainer,
@@ -115,12 +128,19 @@ export function createVideoSourceController(deps: VideoSourceControllerDeps) {
       getFilters: deps.getFilters,
       setFilters: deps.setFilters,
     });
+    const uploadPrompt = deps.getUploadPrompt();
+    loadingStatus.remove();
+    deps.videoContainer.replaceChildren(...(uploadPrompt ? [uploadPrompt] : []));
   }
 
   function setVideoFile(
     file: File,
     restoredState?: Partial<VideoEditorState>,
   ): void {
+    const requestId = ++loadRequestId;
+    deps.setVideoReady(false);
+    deps.setUploadFeedback(`Loading "${file.name}"…`);
+    loadingStatus.textContent = `Loading ${file.name}…`;
     const currentVideoUrl = deps.getVideoUrl();
 
     if (currentVideoUrl) {
@@ -162,12 +182,19 @@ export function createVideoSourceController(deps: VideoSourceControllerDeps) {
       deps.maskOverlay,
       deps.videoElement,
       deps.captionOverlay,
+      loadingStatus,
     );
 
     deps.videoElement.onloadedmetadata = () => {
+      if (requestId !== loadRequestId) return;
       const nextDuration = Number.isFinite(deps.videoElement.duration)
         ? deps.videoElement.duration
         : 0;
+
+      if (nextDuration <= 0 || deps.videoElement.error) {
+        failVideoLoad(requestId, `Unable to load "${file.name}". Choose another video.`);
+        return;
+      }
 
       deps.setDuration(nextDuration);
 
@@ -199,11 +226,19 @@ export function createVideoSourceController(deps: VideoSourceControllerDeps) {
       deps.timeDisplay.textContent = `${deps.formatTime(0)} / ${deps.formatTime(nextDuration)}`;
       deps.syncPlaybackUI();
       void deps.generateThumbnailStrip();
+      loadingStatus.remove();
+      deps.setUploadFeedback(`Loaded "${file.name}"`);
+      deps.setVideoReady(true);
       deps.renderToolControls();
 
       if (deps.getHistoryLength() === 0) {
         deps.pushState();
       }
+    };
+
+    deps.videoElement.onerror = () => {
+      if (requestId !== loadRequestId) return;
+      failVideoLoad(requestId, `Unable to load "${file.name}". Choose another video.`);
     };
 
     deps.videoElement.onplay = deps.syncPlaybackUI;
@@ -238,6 +273,27 @@ export function createVideoSourceController(deps: VideoSourceControllerDeps) {
 
     deps.videoElement.src = nextVideoUrl;
     deps.videoElement.load();
+  }
+
+  function failVideoLoad(requestId: number, message: string): void {
+    if (requestId !== loadRequestId) return;
+    loadRequestId += 1;
+    deps.videoElement.onloadedmetadata = null;
+    deps.videoElement.onerror = null;
+    deps.videoElement.pause();
+    deps.videoElement.removeAttribute('src');
+    deps.videoElement.load();
+    const videoUrl = deps.getVideoUrl();
+    if (videoUrl) URL.revokeObjectURL(videoUrl);
+    deps.setVideoUrl(null);
+    deps.setVideoFile(null);
+    deps.setDuration(0);
+    deps.setVideoReady(false);
+    loadingStatus.remove();
+    deps.videoContainer.replaceChildren();
+    const uploadPrompt = deps.getUploadPrompt();
+    if (uploadPrompt) deps.videoContainer.append(uploadPrompt);
+    deps.setUploadFeedback(message, true);
   }
 
   function handleVideoUpload(event: Event): void {

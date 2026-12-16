@@ -20,10 +20,15 @@ export function syncPlaybackButton(
 export function togglePlayback(
   videoElement: HTMLVideoElement,
   syncPlaybackUI: () => void,
+  trimStart = 0,
+  trimEnd = videoElement.duration,
 ): boolean {
   if (!videoElement.src) return false;
 
   if (videoElement.paused) {
+    if (videoElement.ended || videoElement.currentTime >= trimEnd) {
+      videoElement.currentTime = trimStart;
+    }
     void videoElement.play().catch(() => undefined);
   } else {
     videoElement.pause();

@@ -58,7 +58,7 @@ export function createVideoEditorLayout(deps: VideoEditorLayoutDeps) {
   redoBtn.textContent = '↷';
 
   const historyGroup = document.createElement('div');
-  historyGroup.className = 'editor-history-group';
+  historyGroup.className = 'editor-history-group video-editor-requires-video';
   historyGroup.append(undoBtn, redoBtn);
 
   const importLabel = document.createElement('label');
@@ -69,12 +69,14 @@ export function createVideoEditorLayout(deps: VideoEditorLayoutDeps) {
   const flushBtn = document.createElement('button');
   flushBtn.type = 'button';
   flushBtn.className = 'editor-flush-btn';
+  flushBtn.classList.add('video-editor-requires-video');
   flushBtn.onclick = onFlushVideo;
   flushBtn.textContent = 'Flush All';
 
   const renderVideoBtn = document.createElement('button');
   renderVideoBtn.type = 'button';
   renderVideoBtn.className = 'editor-render-btn';
+  renderVideoBtn.classList.add('video-editor-requires-video');
   renderVideoBtn.onclick = () => onRenderVideo();
   renderVideoBtn.textContent = 'Render Video';
 
@@ -82,18 +84,19 @@ export function createVideoEditorLayout(deps: VideoEditorLayoutDeps) {
   quickActions.className = 'editor-quick-actions';
   quickActions.append(
     historyGroup,
-    interactionToggleButton,
     importLabel,
+    interactionToggleButton,
     flushBtn,
     renderVideoBtn,
   );
+  interactionToggleButton.classList.add('video-editor-requires-video');
 
   const editorTopBar = document.createElement('div');
-  editorTopBar.className = 'editor-top-bar';
+  editorTopBar.className = 'editor-top-bar video-editor-requires-video';
   editorTopBar.append(sidePanelNav);
 
   const sidePanel = document.createElement('div');
-  sidePanel.className = 'editor-side-panel';
+  sidePanel.className = 'editor-side-panel video-editor-requires-video';
   sidePanel.append(toolContainer);
 
   const zoomInButton = document.createElement('button');
@@ -118,7 +121,7 @@ export function createVideoEditorLayout(deps: VideoEditorLayoutDeps) {
   resetZoomButton.textContent = '1:1';
 
   const zoomControls = document.createElement('div');
-  zoomControls.className = 'editor-zoom-controls';
+  zoomControls.className = 'editor-zoom-controls video-editor-requires-video';
   zoomControls.append(zoomInButton, zoomOutButton, resetZoomButton);
 
   const quickActionsWrapper = document.createElement('div');
@@ -134,6 +137,8 @@ export function createVideoEditorLayout(deps: VideoEditorLayoutDeps) {
     playerHud,
     timelineContainer,
   );
+  playerHud.classList.add('video-editor-requires-video');
+  timelineContainer.classList.add('video-editor-requires-video');
 
   const workspace = document.createElement('div');
   workspace.className = 'editor-workspace';
@@ -151,6 +156,8 @@ export function createVideoEditorLayout(deps: VideoEditorLayoutDeps) {
     rootClassName: 'editor-root-container',
     modalClassName: 'editor-modal-surface',
   });
+  modal.classList.remove('is-video-ready');
+  modalFooter.classList.add('video-editor-requires-video');
 
   const { toggleFullscreen, refreshFullscreenButton } = bindEditorFullscreenButton({
     modal,
@@ -267,6 +274,7 @@ export function createVideoEditorLayout(deps: VideoEditorLayoutDeps) {
   return {
     root,
     modal,
+    setVideoReady: (ready: boolean) => modal.classList.toggle('is-video-ready', ready),
     fullscreenButton,
     sidePanel,
     stage,

@@ -145,7 +145,7 @@ export function createVideoUploadDropzone({
       return;
     }
 
-    setFeedback(`Loaded "${file.name}"`, false);
+    setFeedback(`Loading "${file.name}"…`, false);
     onVideoDropped(file);
   };
 
@@ -186,6 +186,7 @@ export function createVideoUploadDropzone({
 
   return {
     fileInput,
+    emptyState,
     setFeedback,
     destroy: () => {
       emptyState.remove();
