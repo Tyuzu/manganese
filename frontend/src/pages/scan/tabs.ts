@@ -59,6 +59,8 @@ interface ScanTabBuilderOptions {
   onAddPagesClick: () => void;
   onCopyExtractedText: (text: string) => void;
   onTriggerExport: () => void;
+  onRotatePage: (degrees: number) => void;
+  onFlipPage: () => void;
 }
 
 export function createScanTabBuilder(options: ScanTabBuilderOptions) {
@@ -143,6 +145,13 @@ export function createScanTabBuilder(options: ScanTabBuilderOptions) {
     );
 
     toolContainer.append(
+      options.makeSectionTitle('Page orientation'),
+      div(
+        { className: 'scan-control-card scan-orientation-actions' },
+        options.makeButton('Rotate left', 'scan-button scan-button-muted', () => options.onRotatePage(-90), !page),
+        options.makeButton('Rotate right', 'scan-button scan-button-muted', () => options.onRotatePage(90), !page),
+        options.makeButton('Flip horizontally', 'scan-button scan-button-muted', () => options.onFlipPage(), !page)
+      ),
       options.makeSectionTitle('Enhancement presets'),
       grid,
       options.makeSectionTitle('Image adjustments'),
@@ -274,7 +283,7 @@ export function createScanTabBuilder(options: ScanTabBuilderOptions) {
       div(
         { className: 'scan-info-card' },
         options.textElement(`Pages in stack: ${options.pages.length}`),
-        options.textElement('Add images, switch between pages, or remove individual pages.')
+        options.textElement('Add images, rename pages, or rearrange the stack with the arrow controls or by dragging a thumbnail.')
       ),
       options.makeButton(
         'Add pages',

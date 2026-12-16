@@ -1,11 +1,9 @@
 import '../../css/scan.css';
 import {
   button,
-  createButton,
   createRangeSlider,
   div,
   input,
-  label,
   p,
   span,
   svgElement,
@@ -41,7 +39,6 @@ export async function createScanPage(): Promise<HTMLElement> {
 
   let pages: ScannedPage[] = [];
   let activePageIndex = -1;
-
   let scanName = `Scan_${new Date().toISOString().slice(0, 10)}`;
   let exportFormat: ExportFormat = 'pdf';
   let exportQuality = 0.92;
@@ -292,45 +289,6 @@ export async function createScanPage(): Promise<HTMLElement> {
     }
   }
 
-  // Top actions
-
-  const quickActions = div(
-    { className: 'scan-quick-actions' },
-
-    div(
-      { className: 'scan-quick-group' },
-      makeButton('Rotate left', 'scan-button scan-button-muted', () =>
-        rotateActivePage(-90)
-      ),
-      makeButton('Rotate right', 'scan-button scan-button-muted', () =>
-        rotateActivePage(90)
-      ),
-      makeButton('Flip', 'scan-button scan-button-muted', () =>
-        flipActivePage()
-      )
-    ),
-
-    div(
-      { className: 'scan-quick-group scan-quick-group-primary' },
-
-      label(
-        { className: 'scan-button scan-button-muted scan-upload-button' },
-        'Upload',
-        fileInput
-      ),
-
-      createButton(
-        'primary',
-        {
-          type: 'button',
-          className: 'scan-button scan-button-primary',
-          onclick: () => void triggerExport(),
-        },
-        'Export'
-      )
-    )
-  );
-
   // Page reel
 
   const pageReelContainer = div({
@@ -374,6 +332,7 @@ export async function createScanPage(): Promise<HTMLElement> {
         className: `scan-thumbnail${selected ? ' is-active' : ''}`,
         role: 'button',
         tabindex: '0',
+        draggable: 'true',
         'aria-label': `Select page ${index + 1}`,
       });
 
@@ -394,15 +353,22 @@ export async function createScanPage(): Promise<HTMLElement> {
         )
       );
 
-      const remove = makeButton(
-        '×',
-        'scan-thumbnail-remove',
-        () => deletePage(index)
-      );
-
+      const actions = div({ className: 'scan-thumbnail-actions' });
+      const moveEarlier = makeButton('↑', 'scan-thumbnail-action', () => movePage(index, index - 1), index === 0);
+      moveEarlier.setAttribute('aria-label', `Move page ${index + 1} earlier`);
+      moveEarlier.title = 'Move earlier';
+      const moveLater = makeButton('↓', 'scan-thumbnail-action', () => movePage(index, index + 1), index === pages.length - 1);
+      moveLater.setAttribute('aria-label', `Move page ${index + 1} later`);
+      moveLater.title = 'Move later';
+      const rename = makeButton('✎', 'scan-thumbnail-action', () => renamePage(index));
+      rename.setAttribute('aria-label', `Rename page ${index + 1}`);
+      rename.title = 'Rename page';
+      const remove = makeButton('×', 'scan-thumbnail-action scan-thumbnail-remove', () => deletePage(index));
       remove.setAttribute('aria-label', `Delete page ${index + 1}`);
+      remove.title = 'Delete page';
+      actions.append(moveEarlier, moveLater, rename, remove);
 
-      thumbnail.append(image, details, remove);
+      thumbnail.append(image, details, actions);
 
       const selectPage = () => {
         activePageIndex = index;
@@ -412,7 +378,7 @@ export async function createScanPage(): Promise<HTMLElement> {
       };
 
       thumbnail.addEventListener('click', (event) => {
-        if ((event.target as HTMLElement).closest('.scan-thumbnail-remove')) {
+        if ((event.target as HTMLElement).closest('.scan-thumbnail-action')) {
           return;
         }
 
@@ -424,6 +390,26 @@ export async function createScanPage(): Promise<HTMLElement> {
           event.preventDefault();
           selectPage();
         }
+      });
+
+      thumbnail.addEventListener('dragstart', (event) => {
+        if ((event.target as HTMLElement).closest('.scan-thumbnail-action')) {
+          event.preventDefault();
+          return;
+        }
+        event.dataTransfer?.setData('text/plain', String(index));
+        if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move';
+        thumbnail.classList.add('is-reordering');
+      });
+      thumbnail.addEventListener('dragend', () => thumbnail.classList.remove('is-reordering'));
+      thumbnail.addEventListener('dragover', (event) => {
+        event.preventDefault();
+        if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
+      });
+      thumbnail.addEventListener('drop', (event) => {
+        event.preventDefault();
+        const from = Number(event.dataTransfer?.getData('text/plain'));
+        if (Number.isInteger(from)) movePage(from, index);
       });
 
       pageReelContainer.append(thumbnail);
@@ -440,7 +426,6 @@ export async function createScanPage(): Promise<HTMLElement> {
 
   const stage = div(
     { className: 'scan-stage' },
-    quickActions,
     previewFrame
   );
 
@@ -720,6 +705,7 @@ export async function createScanPage(): Promise<HTMLElement> {
       containerClassName: 'scan-tab-list',
     }
   );
+  stage.append(sidePanelNav);
 
   const rightInspector = div(
     { className: 'scan-sidebar scan-sidebar-inspector' },
@@ -819,6 +805,8 @@ export async function createScanPage(): Promise<HTMLElement> {
         setStatus('Text copied');
       },
       onTriggerExport: triggerExport,
+      onRotatePage: (degrees) => rotateActivePage(degrees),
+      onFlipPage: flipActivePage,
     });
 
     toolContainer.innerHTML = '';
@@ -945,6 +933,34 @@ export async function createScanPage(): Promise<HTMLElement> {
     setStatus('Page removed');
   }
 
+  function movePage(fromIndex: number, toIndex: number) {
+    if (
+      fromIndex < 0 || fromIndex >= pages.length ||
+      toIndex < 0 || toIndex >= pages.length ||
+      fromIndex === toIndex
+    ) return;
+
+    const activePageId = getActivePage()?.id;
+    const [page] = pages.splice(fromIndex, 1);
+    if (!page) return;
+    pages.splice(toIndex, 0, page);
+    activePageIndex = pages.findIndex((item) => item.id === activePageId);
+    renderAll();
+    persistState();
+    setStatus(`Moved ${page.name} to position ${toIndex + 1}`);
+  }
+
+  function renamePage(index: number) {
+    const page = pages[index];
+    if (!page) return;
+    const nextName = window.prompt('Rename page', page.name)?.trim();
+    if (!nextName || nextName === page.name) return;
+    page.name = nextName;
+    renderPageReel();
+    persistState();
+    setStatus(`Renamed page to ${nextName}`);
+  }
+
   // Rendering and export
 
   async function triggerExport() {
@@ -957,9 +973,11 @@ export async function createScanPage(): Promise<HTMLElement> {
     activeTab = tab;
 
     sidePanelNav.querySelectorAll('button').forEach((buttonElement, index) => {
+      const selected = TABS[index]?.id === tab;
+      buttonElement.setAttribute('aria-selected', selected ? 'true' : 'false');
       buttonElement.classList.toggle(
         'is-active',
-        TABS[index]?.id === tab
+        selected
       );
     });
 
@@ -1023,7 +1041,7 @@ export async function createScanPage(): Promise<HTMLElement> {
     fullscreenButton,
   } = createEditorShell({
     title: 'Document Studio',
-    nav: sidePanelNav,
+    nav: div({ className: 'scan-shell-nav-placeholder', 'aria-hidden': 'true' }),
     workspace,
     footer: modalFooter,
     onReset: resetEditor,
@@ -1032,11 +1050,15 @@ export async function createScanPage(): Promise<HTMLElement> {
     modalClassName: 'scan-editor-modal',
   });
 
+  modal.querySelector('.editor-title-row')?.classList.add('scan-title-row');
+
   root.append(editorRoot);
 
   const updateFullscreenButton = () => {
-    fullscreenButton.textContent =
-      document.fullscreenElement === modal ? 'Exit fullscreen' : 'Fullscreen';
+    const isFullscreen = document.fullscreenElement === modal;
+    fullscreenButton.textContent = isFullscreen ? '⤡' : '⤢';
+    fullscreenButton.title = isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen';
+    fullscreenButton.setAttribute('aria-label', fullscreenButton.title);
   };
 
   document.addEventListener('fullscreenchange', updateFullscreenButton);

@@ -130,9 +130,9 @@ export async function createVideoEditorPage(): Promise < HTMLElement > {
 	let captionShadow = DEFAULT_CAPTION_STYLE.shadow;
 	let captionX = DEFAULT_CAPTION_STYLE.x;
 	let captionY = DEFAULT_CAPTION_STYLE.y;
-	let activeTransition: ClipTransition = 'crossfade';
+	let activeTransition: ClipTransition = 'none';
 	let clipSegments: TimelineClipSegment[] = [];
-	let activeBlendMode: BlendMode = 'screen';
+	let activeBlendMode: BlendMode = 'normal';
 	let masks: MaskItem[] = [];
 	let activeMaskTool: MaskType = 'rect';
 	let pendingMask: MaskItem | null = null;
