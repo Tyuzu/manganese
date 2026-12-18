@@ -432,7 +432,6 @@ export async function createPdfScannerPage(): Promise<HTMLElement> {
       }
     },
     onRotate90: rotateActivePage,
-    onRunOCR: runOCR,
   });
 
   // --------------------------------------------------
@@ -873,6 +872,15 @@ export async function createPdfScannerPage(): Promise<HTMLElement> {
       createSectionTitle(
         'Text recognition',
         'Manage the searchable text layer',
+      ),
+      createButton(
+        'primary',
+        {
+          type: 'button',
+          className: 'pdf-button pdf-button-primary pdf-full-width',
+          onclick: runOCR,
+        },
+        'Run OCR',
       ),
       createControlGroup(
         p({ className: 'pdf-control-label' }, 'Recognition language'),

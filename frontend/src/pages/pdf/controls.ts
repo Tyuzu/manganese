@@ -58,14 +58,12 @@ export function createPdfStageHud({
   onDeskewLeft,
   onDeskewRight,
   onRotate90,
-  onRunOCR,
 }: {
   onZoomOut: () => void;
   onZoomIn: () => void;
   onDeskewLeft: () => void;
   onDeskewRight: () => void;
   onRotate90: () => void;
-  onRunOCR: () => void;
 }) {
   const zoomOutBtn = button(
     {
@@ -125,16 +123,6 @@ export function createPdfStageHud({
     '90°',
   );
 
-  const ocrRunBtn = createButton(
-    'primary',
-    {
-      type: 'button',
-      className: 'pdf-button pdf-button-primary pdf-ocr-button',
-      onclick: onRunOCR,
-    },
-    'Run OCR',
-  );
-
   return {
     root: div(
       { className: 'pdf-stage-hud' },
@@ -148,7 +136,6 @@ export function createPdfStageHud({
       deskewLeftBtn,
       deskewRightBtn,
       rotate90Btn,
-      ocrRunBtn,
     ),
     zoomLabel,
     zoomOutBtn,
@@ -156,6 +143,5 @@ export function createPdfStageHud({
     deskewLeftBtn,
     deskewRightBtn,
     rotate90Btn,
-    ocrRunBtn,
   };
 }

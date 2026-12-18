@@ -1454,18 +1454,18 @@
 
   .pdf-editor-root .pdf-stage-hud {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: minmax(104px, 1.7fr) repeat(3, minmax(0, 1fr));
     min-height: 0;
-    gap: 8px;
+    gap: 4px;
     flex-wrap: initial;
     overflow: visible;
-    padding: 10px 12px;
+    padding: 6px 10px;
   }
 
   .pdf-editor-root .pdf-zoom-controls {
-    grid-column: 1 / -1;
+    min-width: 0;
     justify-content: center;
-    gap: 8px;
+    gap: 2px;
   }
 
   .pdf-editor-root .pdf-stage-hud::-webkit-scrollbar {
@@ -1475,31 +1475,26 @@
   .pdf-editor-root .pdf-icon-button,
   .pdf-editor-root .pdf-hud-button {
     flex: 0 0 auto;
-    min-width: 34px;
-    height: 40px;
+    min-width: 32px;
+    height: 36px;
   }
 
   .pdf-editor-root .pdf-hud-button {
     width: 100%;
     justify-content: center;
-    padding-inline: 4px;
+    gap: 3px;
+    padding-inline: 2px;
+    font-size: 0.68rem;
     white-space: nowrap;
   }
 
   .pdf-editor-root .pdf-zoom-label {
-    min-width: 44px;
-    font-size: 0.75rem;
+    min-width: 34px;
+    font-size: 0.7rem;
   }
 
   .pdf-editor-root .pdf-hud-divider {
     display: none;
-  }
-
-  .pdf-editor-root .pdf-ocr-button {
-    width: 100%;
-    margin-left: 0;
-    padding-inline: 4px;
-    font-size: 0.68rem;
   }
 
   .pdf-editor-root .pdf-inspector {
