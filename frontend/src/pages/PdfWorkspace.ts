@@ -141,7 +141,7 @@ export async function createPdfScannerPage(): Promise<HTMLElement> {
   const fileInput = input({
     type: 'file',
     accept: '.pdf,image/png,image/jpeg,image/webp',
-    className: 'pdf-hidden-input',
+    className: 'pdf-main-file-input',
     onchange: (event: Event) => {
       const target = event.target as HTMLInputElement;
       const file = target.files?.[0];
@@ -365,13 +365,41 @@ export async function createPdfScannerPage(): Promise<HTMLElement> {
     }
 
     const pageRotation = getActivePage()?.rotation ?? 0;
+    const totalRotation = pageRotation + deskewAngle;
+    const content = wrapper.firstElementChild as HTMLCanvasElement | HTMLImageElement | HTMLElement | null;
 
-    wrapper.style.transform =
-      `scale(${zoomLevel / 100}) rotate(${pageRotation + deskewAngle}deg)`;
+    if (content) {
+      const contentWidth = content instanceof HTMLCanvasElement
+        ? content.width
+        : content instanceof HTMLImageElement
+          ? content.naturalWidth
+          : content.offsetWidth || 612;
+      const contentHeight = content instanceof HTMLCanvasElement
+        ? content.height
+        : content instanceof HTMLImageElement
+          ? content.naturalHeight
+          : content.offsetHeight || 792;
+      const radians = totalRotation * Math.PI / 180;
+      const rotatedWidth = Math.abs(contentWidth * Math.cos(radians))
+        + Math.abs(contentHeight * Math.sin(radians));
+      const rotatedHeight = Math.abs(contentWidth * Math.sin(radians))
+        + Math.abs(contentHeight * Math.cos(radians));
+      const availableWidth = Math.max(1, previewContainer.clientWidth - 48);
+      const availableHeight = Math.max(1, previewContainer.clientHeight - 48);
+      const fitScale = Math.min(
+        availableWidth / rotatedWidth,
+        availableHeight / rotatedHeight,
+      );
+
+      wrapper.style.transform =
+        `scale(${fitScale * zoomLevel / 100}) rotate(${totalRotation}deg)`;
+    }
 
     wrapper.style.filter =
       `brightness(${brightness}%) contrast(${contrast}%) grayscale(${grayscale}%)`;
   }
+
+  window.addEventListener('resize', applyVisualTransforms);
 
   // --------------------------------------------------
   // Viewport controls
@@ -446,6 +474,20 @@ export async function createPdfScannerPage(): Promise<HTMLElement> {
   });
 
   root.classList.add('pdf-editor-root');
+  root.append(fileInput);
+
+  function syncPdfTabPlacement() {
+    const shell = modal.querySelector('.editor-shell-wrapper');
+
+    if (window.matchMedia('(max-width: 768px)').matches) {
+      stage.append(sidePanelNav);
+    } else if (shell) {
+      shell.insertBefore(sidePanelNav, workspace);
+    }
+  }
+
+  window.addEventListener('resize', syncPdfTabPlacement);
+  syncPdfTabPlacement();
 
   // --------------------------------------------------
   // Fullscreen
@@ -534,6 +576,7 @@ export async function createPdfScannerPage(): Promise<HTMLElement> {
           id: createId('page'),
           title: `Page ${i + 1}`,
           rotation: 0,
+          sourcePageIndex: i,
         }));
       } catch (err) {
         console.error('Failed to parse PDF file', err);
@@ -547,6 +590,7 @@ export async function createPdfScannerPage(): Promise<HTMLElement> {
           id: createId('page'),
           title: `${file.name} (Scan)`,
           rotation: 0,
+          sourcePageIndex: 0,
         },
       ];
     }
@@ -625,6 +669,7 @@ export async function createPdfScannerPage(): Promise<HTMLElement> {
       id: createId('page'),
       title: `Page ${pages.length + 1} (Blank)`,
       rotation: 0,
+      sourcePageIndex: getActivePage()?.sourcePageIndex,
       isBlank: true,
     };
 
@@ -1082,11 +1127,18 @@ export async function createPdfScannerPage(): Promise<HTMLElement> {
         const itemBuffer = await queueItem.file.arrayBuffer();
         if (queueItem.file.type === 'application/pdf') {
           const externalPdf = await PDFDocument.load(itemBuffer);
-          const copiedPages = await mergedPdfDoc.copyPages(
-            externalPdf,
-            externalPdf.getPageIndices()
-          );
-          copiedPages.forEach((page: any) => mergedPdfDoc.addPage(page));
+          const sourceOffset = mergedPdfDoc.getPageCount();
+          const sourceIndices = externalPdf.getPageIndices();
+          const copiedPages = await mergedPdfDoc.copyPages(externalPdf, sourceIndices);
+          copiedPages.forEach((page: any, index: number) => {
+            mergedPdfDoc.addPage(page);
+            pages.push({
+              id: createId('page'),
+              title: `${queueItem.name} — Page ${index + 1}`,
+              rotation: 0,
+              sourcePageIndex: sourceOffset + index,
+            });
+          });
         } else {
           // Embed image file as a new page
           let embeddedImage;
@@ -1102,13 +1154,13 @@ export async function createPdfScannerPage(): Promise<HTMLElement> {
             width: embeddedImage.width,
             height: embeddedImage.height,
           });
+          pages.push({
+            id: createId('page'),
+            title: queueItem.name,
+            rotation: 0,
+            sourcePageIndex: mergedPdfDoc.getPageCount() - 1,
+          });
         }
-
-        pages.push({
-          id: createId('page'),
-          title: queueItem.name,
-          rotation: 0,
-        });
       }
 
       const mergedPdfBytes = await mergedPdfDoc.save();
@@ -1198,6 +1250,8 @@ export async function createPdfScannerPage(): Promise<HTMLElement> {
       'fullscreenchange',
       updateFullscreenButton,
     );
+    window.removeEventListener('resize', syncPdfTabPlacement);
+    window.removeEventListener('resize', applyVisualTransforms);
 
     if (uploadedFileUrl) {
       URL.revokeObjectURL(uploadedFileUrl);

@@ -2,6 +2,7 @@ export interface ScannerPageItem {
   id: string;
   title: string;
   rotation: number;
+  sourcePageIndex?: number;
   isBlank?: boolean;
 }
 

@@ -451,6 +451,16 @@
   position: relative;
 }
 
+.editor-import-label input[type="file"] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 .video-stage-toggle-btn {
   max-width: 148px;
   overflow: hidden;
@@ -1107,6 +1117,44 @@
 @media (max-width: 900px) {
   .editor-workspace {
     grid-template-columns: minmax(0, 1fr) 276px;
+  }
+}
+
+@media (min-width: 769px) {
+  .editor-modal-surface:not(.is-video-ready) .editor-workspace {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    grid-template-areas: "stage";
+  }
+
+  .editor-modal-surface:not(.is-video-ready) .editor-stage {
+    border-right: 0;
+  }
+
+  .editor-modal-surface:not(.is-video-ready) .editor-quick-actions-wrapper {
+    display: none;
+  }
+
+  .editor-modal-surface:not(.is-video-ready) .video-stage-container {
+    min-height: 360px;
+    padding: clamp(24px, 5vw, 64px);
+  }
+
+  .editor-modal-surface:not(.is-video-ready) .video-dropzone {
+    width: min(560px, calc(100% - 32px));
+    min-height: 280px;
+    padding: 38px 44px;
+    gap: 10px;
+  }
+
+  .editor-modal-surface:not(.is-video-ready) .dropzone-icon-wrapper {
+    width: 56px;
+    height: 56px;
+  }
+
+  .editor-modal-surface:not(.is-video-ready) .dropzone-icon-svg {
+    width: 26px;
+    height: 26px;
   }
 }
 

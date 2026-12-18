@@ -706,7 +706,6 @@ export async function createScanPage(): Promise<HTMLElement> {
       containerClassName: 'scan-tab-list',
     }
   );
-  stage.append(sidePanelNav);
 
   const rightInspector = div(
     { className: 'scan-sidebar scan-sidebar-inspector' },
@@ -1042,7 +1041,7 @@ export async function createScanPage(): Promise<HTMLElement> {
     fullscreenButton,
   } = createEditorShell({
     title: 'Document Studio',
-    nav: div({ className: 'scan-shell-nav-placeholder', 'aria-hidden': 'true' }),
+    nav: sidePanelNav,
     workspace,
     footer: modalFooter,
     onReset: resetEditor,
@@ -1054,6 +1053,19 @@ export async function createScanPage(): Promise<HTMLElement> {
   modal.querySelector('.editor-title-row')?.classList.add('scan-title-row');
 
   root.append(editorRoot);
+
+  function syncScanTabPlacement() {
+    const shell = modal.querySelector('.editor-shell-wrapper');
+
+    if (window.matchMedia('(max-width: 768px)').matches) {
+      stage.append(sidePanelNav);
+    } else if (shell) {
+      shell.insertBefore(sidePanelNav, workspace);
+    }
+  }
+
+  window.addEventListener('resize', syncScanTabPlacement);
+  syncScanTabPlacement();
 
   const updateFullscreenButton = () => {
     const isFullscreen = document.fullscreenElement === modal;
@@ -1130,6 +1142,7 @@ export async function createScanPage(): Promise<HTMLElement> {
       'fullscreenchange',
       updateFullscreenButton
     );
+    window.removeEventListener('resize', syncScanTabPlacement);
 
     stage.removeEventListener('dragover', onDragOver);
     stage.removeEventListener('dragleave', onDragLeave);
