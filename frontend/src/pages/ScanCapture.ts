@@ -29,6 +29,7 @@ import {
   type ScannedPage,
 } from './scan/types';
 import { clamp, createId } from './scan/utils';
+import { consumePendingMediaUpload } from './upload-handoff';
 
 export async function createScanPage(): Promise<HTMLElement> {
   // State
@@ -252,7 +253,7 @@ export async function createScanPage(): Promise<HTMLElement> {
     setStatus(`Added ${page.name}`);
   };
 
-  function processFiles(fileList: FileList | null) {
+  function processFiles(fileList: FileList | File[] | null) {
     if (!fileList?.length) {
       return;
     }
@@ -1159,6 +1160,11 @@ export async function createScanPage(): Promise<HTMLElement> {
     childList: true,
     subtree: true,
   });
+
+  const pendingUpload = consumePendingMediaUpload('/scan');
+  if (pendingUpload) {
+    processFiles([pendingUpload.file]);
+  }
 
   return root;
 }

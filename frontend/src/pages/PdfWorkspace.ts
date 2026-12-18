@@ -40,6 +40,7 @@ import {
   createSummaryPanel,
 } from './pdf/ui';
 import { createIcon, createId, getFileType } from './pdf/utils';
+import { consumePendingMediaUpload } from './upload-handoff';
 
 async function importRemote<T>(url: string): Promise<T> {
   return await import(/* @vite-ignore */ url);
@@ -1216,6 +1217,11 @@ export async function createPdfScannerPage(): Promise<HTMLElement> {
   renderEmptyDropzone();
   renderToolControls();
   updateFullscreenButton();
+
+  const pendingUpload = consumePendingMediaUpload('/pdf');
+  if (pendingUpload) {
+    void loadDocumentFile(pendingUpload.file);
+  }
 
   return root;
 }

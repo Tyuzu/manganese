@@ -2,12 +2,7 @@ import '../../css/home.css';
 import { cn, div, h1, h2, p, button, uiClasses } from '../components/ui/dom';
 import { createFeatureGrid } from './shared';
 import { router } from '../main';
-
-export interface PendingMediaUpload {
-  file: File;
-  route: string;
-  createdAt: number;
-}
+import { setPendingMediaUpload } from './upload-handoff';
 
 interface DashboardFeature {
   title: string;
@@ -43,14 +38,6 @@ const DASHBOARD_FEATURES: DashboardFeature[] = [
   },
 ];
 
-let pendingMediaUpload: PendingMediaUpload | null = null;
-
-export function consumePendingMediaUpload(): PendingMediaUpload | null {
-  const next = pendingMediaUpload;
-  pendingMediaUpload = null;
-  return next;
-}
-
 function resolveRouteForFile(file: File): string {
   const mime = file.type.toLowerCase();
   const name = file.name.toLowerCase();
@@ -78,11 +65,11 @@ function handleFileSelection(
   if (!file) return;
 
   const targetRoute = resolveRouteForFile(file);
-  pendingMediaUpload = {
+  setPendingMediaUpload({
     file,
     route: targetRoute,
     createdAt: Date.now(),
-  };
+  });
 
   statusEl.textContent = `Opening "${file.name}" in ${targetRoute}...`;
   inputEl.value = '';

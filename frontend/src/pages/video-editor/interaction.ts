@@ -32,9 +32,17 @@ export function bindVideoPreviewInteraction(deps: VideoPreviewInteractionDeps) {
   let isDraggingCaption = false;
   let captionDragOffsetX = 0;
   let captionDragOffsetY = 0;
+  let captionPointerId: number | null = null;
+  let panPointerId: number | null = null;
+  const activePointers = new Map<number, { x: number; y: number }>();
+  let pinchStartDistance = 0;
+
+  deps.captionOverlay.style.touchAction = 'none';
 
   const updateInteractionMode = (enabled: boolean) => {
     deps.setInteractionMode(enabled);
+    deps.videoContainer.style.touchAction = enabled ? 'none' : '';
+    deps.captionOverlay.style.touchAction = enabled ? '' : 'none';
     setPreviewInteractionState(
       enabled,
       deps.interactionToggleButton,
@@ -66,10 +74,25 @@ export function bindVideoPreviewInteraction(deps: VideoPreviewInteractionDeps) {
     updateInteractionMode(!deps.getInteractionMode());
   };
 
-  deps.captionOverlay.onmousedown = (event: MouseEvent) => {
+  const capturePointer = (element: HTMLElement, pointerId: number) => {
+    try {
+      element.setPointerCapture(pointerId);
+    } catch {
+      // Pointer capture is unavailable in some test and embedded browsers.
+    }
+  };
+
+  const getPointer = (event: PointerEvent) => ({
+    x: event.clientX,
+    y: event.clientY,
+  });
+
+  const onCaptionPointerDown = (event: PointerEvent) => {
     if (deps.getInteractionMode()) return;
 
     isDraggingCaption = true;
+    captionPointerId = event.pointerId;
+    capturePointer(deps.captionOverlay, event.pointerId);
 
     const rect = deps.captionOverlay.getBoundingClientRect();
 
@@ -79,8 +102,8 @@ export function bindVideoPreviewInteraction(deps: VideoPreviewInteractionDeps) {
     event.stopPropagation();
   };
 
-  window.addEventListener('mousemove', (event: MouseEvent) => {
-    if (!isDraggingCaption) return;
+  const onCaptionPointerMove = (event: PointerEvent) => {
+    if (!isDraggingCaption || event.pointerId !== captionPointerId) return;
 
     const parentRect = deps.videoContainer.getBoundingClientRect();
 
@@ -107,14 +130,20 @@ export function bindVideoPreviewInteraction(deps: VideoPreviewInteractionDeps) {
     deps.captionOverlay.style.left = `${deps.getCaptionX()}%`;
     deps.captionOverlay.style.top = `${deps.getCaptionY()}%`;
     deps.captionOverlay.style.transform = 'translate(-50%, -50%)';
-  });
+  };
 
-  window.addEventListener('mouseup', () => {
-    if (!isDraggingCaption) return;
+  const finishCaptionDrag = (event: PointerEvent) => {
+    if (!isDraggingCaption || event.pointerId !== captionPointerId) return;
 
     isDraggingCaption = false;
+    captionPointerId = null;
     deps.pushState();
-  });
+  };
+
+  deps.captionOverlay.addEventListener('pointerdown', onCaptionPointerDown);
+  deps.captionOverlay.addEventListener('pointermove', onCaptionPointerMove);
+  deps.captionOverlay.addEventListener('pointerup', finishCaptionDrag);
+  deps.captionOverlay.addEventListener('pointercancel', finishCaptionDrag);
 
   deps.videoContainer.onwheel = (event: WheelEvent) => {
     if (!deps.videoElement.src || !deps.getInteractionMode()) return;
@@ -128,32 +157,68 @@ export function bindVideoPreviewInteraction(deps: VideoPreviewInteractionDeps) {
     );
   };
 
-  deps.videoContainer.onmousedown = (event: MouseEvent) => {
+  const getPointerDistance = () => {
+    const [first, second] = [...activePointers.values()];
+    return Math.hypot(second.x - first.x, second.y - first.y);
+  };
+
+  deps.videoContainer.addEventListener('pointerdown', (event: PointerEvent) => {
     if (
       !deps.videoElement.src ||
+      !deps.getInteractionMode()
+    ) {
+      return;
+    }
+
+    activePointers.set(event.pointerId, getPointer(event));
+    capturePointer(deps.videoContainer, event.pointerId);
+
+    if (activePointers.size === 2) {
+      panPointerId = null;
+      deps.viewportZoom.isDragging = false;
+      pinchStartDistance = getPointerDistance();
+      event.preventDefault();
+      return;
+    }
+
+    if (activePointers.size !== 1 || deps.viewportZoom.zoomLevel <= 1) return;
+
+    deps.viewportZoom.isDragging = true;
+    panPointerId = event.pointerId;
+    deps.viewportZoom.startX = event.clientX - deps.viewportZoom.panX;
+    deps.viewportZoom.startY = event.clientY - deps.viewportZoom.panY;
+    event.preventDefault();
+  });
+
+  deps.videoContainer.addEventListener('pointermove', (event: PointerEvent) => {
+    if (!activePointers.has(event.pointerId)) return;
+    activePointers.set(event.pointerId, getPointer(event));
+
+    if (activePointers.size === 2 && pinchStartDistance > 0) {
+      const [first, second] = [...activePointers.values()];
+      const centerX = (first.x + second.x) / 2;
+      const centerY = (first.y + second.y) / 2;
+      zoomViewport(
+        getPointerDistance() / pinchStartDistance,
+        centerX,
+        centerY,
+      );
+      pinchStartDistance = getPointerDistance();
+      event.preventDefault();
+      return;
+    }
+
+    if (
       !deps.getInteractionMode() ||
+      !deps.viewportZoom.isDragging ||
+      event.pointerId !== panPointerId ||
+      !deps.videoElement.src ||
       deps.viewportZoom.zoomLevel <= 1
     ) {
       return;
     }
 
     event.preventDefault();
-
-    deps.viewportZoom.isDragging = true;
-    deps.viewportZoom.startX = event.clientX - deps.viewportZoom.panX;
-    deps.viewportZoom.startY = event.clientY - deps.viewportZoom.panY;
-  };
-
-  window.addEventListener('mousemove', (event: MouseEvent) => {
-    if (
-      !deps.getInteractionMode() ||
-      !deps.viewportZoom.isDragging ||
-      !deps.videoElement.src ||
-      deps.viewportZoom.zoomLevel <= 1
-    ) {
-      return;
-    }
-
     deps.viewportZoom.panX = event.clientX - deps.viewportZoom.startX;
     deps.viewportZoom.panY = event.clientY - deps.viewportZoom.startY;
 
@@ -161,9 +226,17 @@ export function bindVideoPreviewInteraction(deps: VideoPreviewInteractionDeps) {
     deps.applyVideoFilters();
   });
 
-  window.addEventListener('mouseup', () => {
+  const finishPreviewPointer = (event: PointerEvent) => {
+    activePointers.delete(event.pointerId);
+    if (event.pointerId === panPointerId) panPointerId = null;
     deps.viewportZoom.isDragging = false;
-  });
+    if (activePointers.size < 2) {
+      pinchStartDistance = 0;
+    }
+  };
+
+  deps.videoContainer.addEventListener('pointerup', finishPreviewPointer);
+  deps.videoContainer.addEventListener('pointercancel', finishPreviewPointer);
 
   return {
     setInteractionMode: updateInteractionMode,

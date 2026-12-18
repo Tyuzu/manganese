@@ -10,6 +10,33 @@ export function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value));
 }
 
+export function getValidCropCorners(
+  corners: ScannedPage['corners']
+): ScannedPage['corners'] {
+  const isFiniteAndNormalized = corners.every(
+    ({ x, y }) => Number.isFinite(x) && Number.isFinite(y) && x >= 0 && x <= 1 && y >= 0 && y <= 1
+  );
+  const hasCollapsedEdge = corners.some((point, index) => {
+    const next = corners[(index + 1) % corners.length];
+    return Math.hypot(point.x - next.x, point.y - next.y) < 0.005;
+  });
+  const signedArea = corners.reduce((area, point, index) => {
+    const next = corners[(index + 1) % corners.length];
+    return area + point.x * next.y - next.x * point.y;
+  }, 0) / 2;
+
+  if (!isFiniteAndNormalized || hasCollapsedEdge || Math.abs(signedArea) < 0.005) {
+    return [
+      { x: 0.1, y: 0.1 },
+      { x: 0.9, y: 0.1 },
+      { x: 0.9, y: 0.9 },
+      { x: 0.1, y: 0.9 },
+    ];
+  }
+
+  return corners;
+}
+
 export function getPageCropBounds(
   page: Pick<ScannedPage, 'corners'>,
   imageWidth: number,

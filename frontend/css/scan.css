@@ -212,7 +212,7 @@ body {
 }
 
 .scan-thumbnail-remove {
-  position: absolute;
+  position: relative;
   right: 0;
   top: 0;
   background: transparent;
@@ -1125,5 +1125,464 @@ body {
     flex-basis: 32px;
     width: 32px;
     height: 32px;
+  }
+}
+
+/* Signature tools and drawing surface */
+.scan-muted-text {
+  margin: 0;
+  color: var(--color-muted, #aaa);
+  font-size: 0.82rem;
+  line-height: 1.45;
+}
+
+.scan-button-danger {
+  color: var(--color-danger, #d13438);
+  border: 1px solid color-mix(in srgb, var(--color-danger, #d13438) 46%, var(--color-border, #3b3a39));
+  background: color-mix(in srgb, var(--color-danger, #d13438) 9%, var(--color-surface, #252526));
+}
+
+.scan-button-danger:hover:not(:disabled) {
+  border-color: var(--color-danger, #d13438);
+  background: color-mix(in srgb, var(--color-danger, #d13438) 16%, var(--color-surface, #252526));
+}
+
+.scan-signature-thumb {
+  display: block;
+  width: 100%;
+  height: 96px;
+  padding: 10px;
+  object-fit: contain;
+  border: 1px solid var(--color-border, #3b3a39);
+  border-radius: 9px;
+  background-color: #f7f8fa;
+  background-image: linear-gradient(45deg, #e8ebef 25%, transparent 25%),
+    linear-gradient(-45deg, #e8ebef 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #e8ebef 75%),
+    linear-gradient(-45deg, transparent 75%, #e8ebef 75%);
+  background-size: 14px 14px;
+  background-position: 0 0, 0 7px, 7px -7px, -7px 0;
+}
+
+.scan-preview-signature {
+  position: absolute;
+  right: 7%;
+  bottom: 7%;
+  width: 30%;
+  max-width: 220px;
+  max-height: 20%;
+  object-fit: contain;
+  filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.25));
+  pointer-events: none;
+}
+
+.scan-modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 3000;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgb(0 0 0 / 0.68);
+  backdrop-filter: blur(8px);
+}
+
+.scan-signature-modal {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  width: min(720px, 100%);
+  padding: 22px;
+  border: 1px solid var(--color-border, #3b3a39);
+  border-radius: 18px;
+  background: var(--color-bg-secondary, #202020);
+  box-shadow: 0 28px 90px rgb(0 0 0 / 0.46);
+  outline: none;
+}
+
+.scan-modal-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.scan-modal-heading p {
+  margin: 0;
+  color: var(--color-fg, #f3f3f3);
+  font-size: 1.1rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.scan-modal-close {
+  display: grid;
+  width: 38px;
+  height: 38px;
+  place-items: center;
+  padding: 0;
+  border: 1px solid var(--color-border, #3b3a39);
+  border-radius: 10px;
+  color: var(--color-fg, #f3f3f3);
+  background: var(--color-surface, #252526);
+  font-size: 1.3rem;
+  cursor: pointer;
+}
+
+.scan-modal-close:hover {
+  background: var(--color-bg-tertiary, #333);
+}
+
+.scan-signature-canvas-wrapper {
+  overflow: hidden;
+  padding: 10px;
+  border: 1px solid var(--color-border, #3b3a39);
+  border-radius: 14px;
+  background: #f8fafc;
+  box-shadow: inset 0 1px 4px rgb(0 0 0 / 0.08);
+}
+
+.scan-signature-canvas {
+  display: block;
+  width: 100%;
+  height: clamp(180px, 36vh, 300px);
+  border-radius: 8px;
+  background-color: #fff;
+  background-image: linear-gradient(#fff 96%, #d9e1eb 96%);
+  background-size: 100% 42px;
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.scan-modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.scan-modal-actions .scan-button {
+  min-width: 120px;
+  min-height: 40px;
+  border-radius: 9px;
+}
+
+.scan-modal-actions .scan-button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+@media (max-width: 600px) {
+  .scan-modal-overlay {
+    align-items: end;
+    padding: 10px;
+  }
+
+  .scan-signature-modal {
+    gap: 14px;
+    padding: 16px;
+    border-radius: 18px 18px 14px 14px;
+  }
+
+  .scan-signature-canvas {
+    height: clamp(180px, 34vh, 270px);
+  }
+
+  .scan-modal-actions .scan-button {
+    flex: 1;
+  }
+}
+
+/* ========================================================================
+   Document Studio visual refinement
+   ======================================================================== */
+.scan-editor-modal {
+  border: 1px solid var(--color-border, #3b3a39);
+  border-radius: 16px;
+  background: var(--color-bg-secondary, #202020);
+  box-shadow: 0 24px 72px rgb(0 0 0 / 0.32);
+}
+
+.scan-title-row {
+  min-height: 56px;
+  padding-inline: 20px;
+  background: linear-gradient(
+    135deg,
+    var(--color-surface, #252526),
+    var(--color-bg-secondary, #202020)
+  );
+}
+
+.scan-title-row .editor-title-heading {
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+}
+
+.scan-workspace {
+  grid-template-columns: minmax(210px, 250px) minmax(0, 1fr) minmax(290px, 340px);
+  background: var(--color-bg, #181818);
+}
+
+.scan-sidebar-pages,
+.scan-sidebar-inspector {
+  gap: 16px;
+  padding: 18px;
+  background: var(--color-bg-secondary, #202020);
+}
+
+.scan-panel-heading {
+  margin: 0;
+  color: var(--color-fg-secondary, #c8c8c8);
+  font-size: 0.7rem;
+  letter-spacing: 0.09em;
+}
+
+.scan-page-reel {
+  gap: 10px;
+}
+
+.scan-thumbnail {
+  height: 96px;
+  border-color: color-mix(in srgb, var(--color-border, #3b3a39) 82%, transparent);
+  border-radius: 10px;
+  background: var(--color-surface, #252526);
+  transition: border-color 140ms ease, box-shadow 140ms ease, transform 140ms ease;
+}
+
+.scan-thumbnail:hover {
+  transform: translateY(-1px);
+  border-color: var(--color-primary, #2899f5);
+}
+
+.scan-empty-reel {
+  border-radius: 10px;
+  color: var(--color-muted, #a0a0a0);
+  background: color-mix(in srgb, var(--color-surface, #252526) 72%, transparent);
+}
+
+.scan-stage {
+  background: var(--color-bg, #181818);
+}
+
+.scan-preview-frame {
+  background-color: #17191d;
+  background-image:
+    linear-gradient(45deg, rgb(255 255 255 / 0.035) 25%, transparent 25%),
+    linear-gradient(-45deg, rgb(255 255 255 / 0.035) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, rgb(255 255 255 / 0.035) 75%),
+    linear-gradient(-45deg, transparent 75%, rgb(255 255 255 / 0.035) 75%);
+}
+
+.scan-preview-image {
+  border-radius: 5px;
+  box-shadow: 0 18px 48px rgb(0 0 0 / 0.48), 0 0 0 1px rgb(255 255 255 / 0.08);
+}
+
+.scan-dropzone {
+  width: min(420px, 100%);
+  min-height: 220px;
+  gap: 10px;
+  border: 1px dashed color-mix(in srgb, var(--color-primary, #2899f5) 52%, var(--color-border, #3b3a39));
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--color-surface, #252526) 92%, transparent);
+  box-shadow: 0 18px 44px rgb(0 0 0 / 0.22);
+}
+
+.scan-dropzone-icon {
+  width: 44px;
+  height: 44px;
+  padding: 10px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--color-primary, #2899f5) 14%, transparent);
+}
+
+.scan-dropzone-title {
+  font-size: 1rem;
+  font-weight: 650;
+}
+
+.scan-dropzone-description {
+  max-width: 28ch;
+  line-height: 1.5;
+}
+
+.scan-camera-toolbar {
+  min-height: 60px;
+  gap: 10px;
+  padding-inline: 16px;
+  background: var(--color-bg-secondary, #202020);
+}
+
+.scan-camera-toolbar .scan-button {
+  min-height: 38px;
+  padding-inline: 14px;
+  border-radius: 8px;
+}
+
+.scan-stage > .scan-tab-list {
+  min-height: 50px;
+  gap: 5px;
+  padding: 6px 10px;
+  border-color: var(--color-border, #3b3a39);
+  background: var(--color-bg-secondary, #202020);
+}
+
+.scan-tab {
+  min-height: 36px;
+  padding: 0 13px;
+  border-radius: 8px;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.scan-tab:not(.is-active) {
+  color: var(--color-fg-secondary, #c8c8c8);
+}
+
+.scan-tab.is-active {
+  box-shadow: 0 3px 10px color-mix(in srgb, var(--color-primary, #2899f5) 24%, transparent);
+}
+
+.scan-sidebar-inspector {
+  gap: 18px;
+}
+
+.scan-section-title {
+  margin-bottom: 2px;
+  color: var(--color-fg-secondary, #c8c8c8);
+  font-size: 0.7rem;
+  letter-spacing: 0.09em;
+}
+
+.scan-control-card,
+.scan-info-card,
+.scan-status-card,
+.scan-info-grid {
+  gap: 12px;
+  padding: 14px;
+  border-color: color-mix(in srgb, var(--color-border, #3b3a39) 86%, transparent);
+  border-radius: 12px;
+  background: var(--color-surface, #252526);
+}
+
+.scan-preset {
+  min-height: 36px;
+  border-radius: 8px;
+}
+
+.scan-preset.is-selected {
+  box-shadow: 0 3px 10px color-mix(in srgb, var(--color-primary, #2899f5) 22%, transparent);
+}
+
+.scan-inspector-footer {
+  padding-top: 14px;
+  border-color: var(--color-border, #3b3a39);
+}
+
+.editor-footer-root {
+  min-height: 60px;
+  padding-inline: 18px;
+  background: var(--color-bg-secondary, #202020);
+  box-shadow: 0 -8px 24px rgb(0 0 0 / 0.12);
+}
+
+.editor-cancel-btn,
+.editor-save-btn {
+  min-height: 38px;
+  padding-inline: 16px;
+  border-radius: 8px;
+}
+
+@media (max-width: 768px) {
+  .scan-editor-modal {
+    border-radius: 0 0 14px 14px;
+  }
+
+  .scan-title-row {
+    min-height: 50px;
+    padding-inline: 14px;
+  }
+
+  .scan-workspace {
+    overscroll-behavior: contain;
+  }
+
+  .scan-sidebar-pages {
+    order: -1;
+    gap: 8px;
+    padding: 10px 14px 8px;
+  }
+
+  .scan-page-reel {
+    gap: 9px;
+  }
+
+  .scan-thumbnail {
+    flex-basis: 138px;
+    height: 82px;
+    min-height: 82px;
+    border-radius: 9px;
+  }
+
+  .scan-stage {
+    min-height: 0;
+  }
+
+  .scan-preview-frame {
+    height: clamp(200px, 35dvh, 360px);
+    min-height: 200px;
+    padding: 14px;
+  }
+
+  .scan-camera-toolbar {
+    min-height: 56px;
+    gap: 8px;
+    padding: 8px 12px;
+  }
+
+  .scan-camera-toolbar .scan-button {
+    min-height: 40px;
+    border-radius: 9px;
+  }
+
+  .scan-stage > .scan-tab-list {
+    min-height: 48px;
+    padding: 5px 8px;
+  }
+
+  .scan-tab {
+    min-height: 36px;
+    padding-inline: 12px;
+  }
+
+  .scan-sidebar-inspector {
+    padding: 16px 14px 20px;
+  }
+
+  .editor-footer-root {
+    min-height: 58px;
+    padding-inline: 12px;
+  }
+}
+
+@media (max-width: 390px) {
+  .scan-dropzone {
+    min-height: 190px;
+    padding: 18px;
+  }
+
+  .scan-camera-toolbar {
+    gap: 6px;
+    padding-inline: 8px;
+  }
+
+  .scan-camera-toolbar .scan-button {
+    padding-inline: 6px;
+    font-size: 0.68rem;
+  }
+
+  .scan-tab {
+    padding-inline: 10px;
+    font-size: 0.74rem;
   }
 }

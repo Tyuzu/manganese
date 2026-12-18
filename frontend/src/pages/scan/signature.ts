@@ -33,17 +33,28 @@ export function createScanSignatureModal({
 
     const overlay = div({ className: 'scan-modal-overlay' });
     const modal = div({ className: 'scan-signature-modal' });
+    modal.setAttribute('role', 'dialog');
+    modal.setAttribute('aria-modal', 'true');
+    modal.setAttribute('aria-labelledby', 'scan-signature-title');
+    modal.tabIndex = -1;
+
+    const previousFocus = document.activeElement instanceof HTMLElement
+      ? document.activeElement
+      : null;
 
     const heading = div(
       { className: 'scan-modal-heading' },
-      p({}, 'Draw your signature'),
+      p({ id: 'scan-signature-title' }, 'Draw your signature'),
       makeButton('×', 'scan-modal-close', () => closeModal())
     );
+    const closeButton = heading.querySelector('button');
+    closeButton?.setAttribute('aria-label', 'Close signature pad');
 
     const canvas = document.createElement('canvas');
     canvas.width = 1000;
     canvas.height = 400;
     canvas.className = 'scan-signature-canvas';
+    canvas.setAttribute('aria-label', 'Signature drawing area');
 
     const canvasWrapper = div(
       { className: 'scan-signature-canvas-wrapper' },
@@ -60,6 +71,7 @@ export function createScanSignatureModal({
     }
 
     let drawing = false;
+    let hasInk = false;
 
     const getPosition = (event: PointerEvent) => {
       const rect = canvas.getBoundingClientRect();
@@ -71,6 +83,7 @@ export function createScanSignatureModal({
     };
 
     const onPointerDown = (event: PointerEvent) => {
+      event.preventDefault();
       drawing = true;
       canvas.setPointerCapture(event.pointerId);
 
@@ -78,10 +91,19 @@ export function createScanSignatureModal({
 
       context?.beginPath();
       context?.moveTo(point.x, point.y);
+      if (context) {
+        context.beginPath();
+        context.arc(point.x, point.y, context.lineWidth / 2, 0, Math.PI * 2);
+        context.fillStyle = context.strokeStyle;
+        context.fill();
+      }
+      hasInk = true;
+      saveButton.disabled = false;
     };
 
     const onPointerMove = (event: PointerEvent) => {
       if (!drawing) return;
+      event.preventDefault();
 
       const point = getPosition(event);
 
@@ -101,13 +123,19 @@ export function createScanSignatureModal({
     const clearButton = makeButton(
       'Clear',
       'scan-button scan-button-muted',
-      () => context?.clearRect(0, 0, canvas.width, canvas.height)
+      () => {
+        context?.clearRect(0, 0, canvas.width, canvas.height);
+        hasInk = false;
+        saveButton.disabled = true;
+      }
     );
+    clearButton.disabled = true;
 
     const saveButton = makeButton(
       'Apply signature',
       'scan-button scan-button-primary',
       () => {
+        if (!hasInk) return;
         page.signatureDataUrl = canvas.toDataURL('image/png');
 
         renderStagePreview();
@@ -118,6 +146,7 @@ export function createScanSignatureModal({
         closeModal();
       }
     );
+    saveButton.disabled = true;
 
     const actions = div(
       { className: 'scan-modal-actions' },
@@ -128,14 +157,25 @@ export function createScanSignatureModal({
     modal.append(heading, canvasWrapper, actions);
     overlay.append(modal);
     document.body.append(overlay);
+    modal.focus();
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        closeModal();
+      }
+    };
+    document.addEventListener('keydown', onKeyDown);
 
     function closeModal() {
       canvas.removeEventListener('pointerdown', onPointerDown);
       canvas.removeEventListener('pointermove', onPointerMove);
       canvas.removeEventListener('pointerup', onPointerUp);
       canvas.removeEventListener('pointercancel', onPointerUp);
+      document.removeEventListener('keydown', onKeyDown);
 
       overlay.remove();
+      previousFocus?.focus();
     }
 
     overlay.addEventListener('click', (event) => {

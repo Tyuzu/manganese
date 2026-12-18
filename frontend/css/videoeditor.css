@@ -457,6 +457,12 @@
   text-overflow: ellipsis;
 }
 
+.video-stage-toggle-btn.is-active {
+  background: color-mix(in srgb, var(--vsp-accent) 24%, var(--vsp-bg-elevated));
+  border-color: var(--vsp-accent);
+  color: var(--vsp-fg);
+}
+
 .editor-flush-btn:hover {
   background: var(--vsp-danger-soft);
   border-color: color-mix(in srgb, var(--vsp-danger) 45%, transparent);

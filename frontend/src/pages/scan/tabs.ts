@@ -217,6 +217,15 @@ export function createScanTabBuilder(options: ScanTabBuilderOptions) {
       options.makeSectionTitle('Electronic signature'),
       div(
         { className: 'scan-control-card' },
+        page.signatureDataUrl
+          ? (() => {
+              const preview = document.createElement('img');
+              preview.className = 'scan-signature-thumb';
+              preview.src = page.signatureDataUrl;
+              preview.alt = 'Attached signature preview';
+              return preview;
+            })()
+          : null,
         options.textElement(
           page.signatureDataUrl
             ? 'A signature is attached to this page.'

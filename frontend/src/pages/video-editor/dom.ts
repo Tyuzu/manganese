@@ -23,6 +23,7 @@ export function createVideoStageElements(): {
   interactionToggleButton.type = 'button';
   interactionToggleButton.className = 'video-stage-toggle-btn';
   interactionToggleButton.title = 'Toggle preview interaction mode';
+  interactionToggleButton.setAttribute('aria-pressed', 'false');
   interactionToggleButton.textContent = 'Preview Controls: OFF';
 
   videoContainer.append(maskOverlay, captionOverlay);

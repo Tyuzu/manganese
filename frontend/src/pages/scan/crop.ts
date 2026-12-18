@@ -1,5 +1,5 @@
 import type { ScanTab, ScannedPage } from './types';
-import { clamp, getPageCropBounds, loadImage } from './utils';
+import { clamp, getPageCropBounds, getValidCropCorners, loadImage } from './utils';
 
 export interface ScanCropDependencies {
   getActivePage: () => ScannedPage | null;
@@ -11,6 +11,8 @@ export interface ScanCropDependencies {
   getActiveCornerIndex: () => number | null;
   setActiveCornerIndex: (index: number | null) => void;
 }
+
+const cropOverlayCleanup = new WeakMap<SVGSVGElement, () => void>();
 
 export function createScanCropper({
   getActivePage,
@@ -27,7 +29,18 @@ export function createScanCropper({
     image: HTMLImageElement,
     page: ScannedPage
   ) {
-    wrapper.querySelector('.scan-crop-overlay')?.remove();
+    const previousOverlay = wrapper.querySelector('.scan-crop-overlay');
+    if (previousOverlay instanceof SVGSVGElement) {
+      cropOverlayCleanup.get(previousOverlay)?.();
+      cropOverlayCleanup.delete(previousOverlay);
+      previousOverlay.remove();
+    }
+
+    const validCorners = getValidCropCorners(page.corners);
+    if (validCorners !== page.corners) {
+      page.corners = validCorners;
+      persistState();
+    }
 
     const rect = image.getBoundingClientRect();
     if (!rect.width || !rect.height) {
@@ -36,14 +49,22 @@ export function createScanCropper({
 
     const overlay = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     overlay.classList.add('scan-crop-overlay');
-    overlay.setAttribute('viewBox', `0 0 ${rect.width} ${rect.height}`);
     overlay.setAttribute('preserveAspectRatio', 'none');
     overlay.style.position = 'absolute';
-    overlay.style.inset = '0';
-    overlay.style.width = '100%';
-    overlay.style.height = '100%';
     overlay.style.pointerEvents = 'none';
     overlay.style.touchAction = 'none';
+
+    const updateOverlayBounds = (imageRect = image.getBoundingClientRect()) => {
+      const currentWrapperRect = wrapper.getBoundingClientRect();
+      overlay.setAttribute('viewBox', `0 0 ${imageRect.width} ${imageRect.height}`);
+      overlay.style.inset = 'auto';
+      overlay.style.left = `${imageRect.left - currentWrapperRect.left}px`;
+      overlay.style.top = `${imageRect.top - currentWrapperRect.top}px`;
+      overlay.style.width = `${imageRect.width}px`;
+      overlay.style.height = `${imageRect.height}px`;
+    };
+
+    updateOverlayBounds(rect);
 
     const polygon = document.createElementNS('http://www.w3.org/2000/svg', 'polygon');
     polygon.classList.add('scan-crop-polygon');
@@ -54,6 +75,8 @@ export function createScanCropper({
 
     const updatePolygonAndHandles = () => {
       const currentRect = image.getBoundingClientRect();
+      if (!currentRect.width || !currentRect.height) return;
+      updateOverlayBounds(currentRect);
       const points = page.corners.map((point) => ({
         x: point.x * currentRect.width,
         y: point.y * currentRect.height,
@@ -233,6 +256,17 @@ export function createScanCropper({
     });
 
     wrapper.append(overlay);
+
+    if (typeof ResizeObserver !== 'undefined') {
+      const resizeObserver = new ResizeObserver(() => updatePolygonAndHandles());
+      resizeObserver.observe(image);
+      resizeObserver.observe(wrapper);
+      cropOverlayCleanup.set(overlay, () => resizeObserver.disconnect());
+    } else {
+      const onResize = () => updatePolygonAndHandles();
+      window.addEventListener('resize', onResize);
+      cropOverlayCleanup.set(overlay, () => window.removeEventListener('resize', onResize));
+    }
   }
 
   async function applyPerspectiveCrop() {

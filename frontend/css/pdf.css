@@ -1,41 +1,17 @@
 /* ==========================================================================
-   PDF EDITOR — Fluent Design System Stylesheet
+   PDF EDITOR — Fluent Design System Stylesheet (Refined)
    ========================================================================== */
-/* 
-*,
-*::before,
-*::after {
-  box-sizing: border-box;
-}
-
-body {
-  margin: 0;
-  font-family: var(--font-base, 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, sans-serif);
-  font-size: var(--font-size-sm, 0.875rem);
-  line-height: var(--line-height-normal, 1.4285);
-  color: var(--color-fg, #242424);
-  background-color: var(--color-bg, #ffffff);
-  -webkit-font-smoothing: antialiased;
-}
-
-::selection {
-  background: var(--color-selection-bg, #0078d4);
-  color: var(--color-selection-fg, #ffffff);
-} */
 
 /* ==========================================================================
    Root Layout & Modal Shell
    ========================================================================== */
 .editor-shell-root,
 .pdf-editor-root {
-  /* position: fixed; */
   inset: 0;
   z-index: 1000;
   display: flex;
   align-items: center;
   justify-content: center;
-  /* background-color: var(--color-overlay, rgba(0, 0, 0, 0.4)); */
-  /* padding: var(--space-md, 16px); */
   overflow: hidden;
 }
 
@@ -46,10 +22,6 @@ body {
   width: 100%;
   max-width: 1440px;
   height: 92vh;
-  /* background-color: var(--color-surface, #ffffff); */
-  /* border: 1px solid var(--color-border, #e0e0e0); */
-  /* border-radius: var(--radius-md, 8px); */
-  /* box-shadow: var(--shadow-elev-3, 0 16px 32px rgba(0, 0, 0, 0.12), 0 0 8px rgba(0, 0, 0, 0.08)); */
   overflow: hidden;
 }
 
@@ -58,7 +30,19 @@ body {
   flex-direction: column;
   height: 100%;
   width: 100%;
+  background-color: var(--color-surface, #ffffff);
+  color: var(--color-fg, #242424);
+  font-family: var(--font-base, 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, sans-serif);
+  font-size: var(--font-size-sm, 0.875rem);
+  line-height: 1.4;
   overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+.editor-shell-wrapper *,
+.editor-shell-wrapper *::before,
+.editor-shell-wrapper *::after {
+  box-sizing: border-box;
 }
 
 /* ==========================================================================
@@ -78,7 +62,7 @@ body {
 .editor-title-heading {
   font-family: var(--font-heading, 'Segoe UI', sans-serif);
   font-size: var(--font-size-base, 1rem);
-  font-weight: var(--font-weight-bold, 700);
+  font-weight: var(--font-weight-bold, 600);
   color: var(--color-fg, #242424);
 }
 
@@ -101,7 +85,7 @@ body {
   color: var(--color-muted, #616161);
   font-size: var(--font-size-lg, 1.25rem);
   cursor: pointer;
-  transition: background-color var(--transition-fast, 100ms), color var(--transition-fast, 100ms);
+  transition: background-color var(--transition-fast, 120ms ease), color var(--transition-fast, 120ms ease);
 }
 
 .editor-title-icon-btn:hover {
@@ -114,6 +98,68 @@ body {
   color: var(--color-error, #d13438);
 }
 
+/* ==========================================================================
+   Navigation Tablist (Fluent Pivot Style)
+   ========================================================================== */
+.pdf-tablist {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 40px;
+  padding: 0 var(--space-md, 16px);
+  background-color: var(--color-surface, #ffffff);
+  border-bottom: 1px solid var(--color-border, #e0e0e0);
+  overflow-x: auto;
+  scrollbar-width: none;
+  flex-shrink: 0;
+}
+
+.pdf-tablist::-webkit-scrollbar {
+  display: none;
+}
+/* 
+.editor-tab {
+  position: relative;
+  appearance: none;
+  border: none;
+  background: transparent;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  padding: 0 12px;
+  font-family: var(--font-base, 'Segoe UI', sans-serif);
+  font-size: var(--font-size-xs, 0.8125rem);
+  font-weight: var(--font-weight-medium, 500);
+  color: var(--color-muted, #616161);
+  border-radius: var(--radius-sm, 4px) var(--radius-sm, 4px) 0 0;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color var(--transition-fast, 120ms ease), background-color var(--transition-fast, 120ms ease);
+}
+
+.editor-tab:hover {
+  color: var(--color-fg, #242424);
+  background-color: var(--color-card-hover, #f5f5f5);
+}
+
+.editor-tab.pdf-tab-active,
+.editor-tab[aria-selected="true"] {
+  color: var(--color-primary, #006ec3);
+  font-weight: 600;
+}
+
+.editor-tab.pdf-tab-active::after,
+.editor-tab[aria-selected="true"]::after {
+  content: '';
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 0;
+  height: 2.5px;
+  background-color: var(--color-primary, #0078d4);
+  border-radius: 2px 2px 0 0;
+} */
 
 /* ==========================================================================
    PDF Workspace Layout (Stage + Inspector)
@@ -132,7 +178,7 @@ body {
 .pdf-stage {
   display: flex;
   flex-direction: column;
-  background-color: var(--color-space, #f5f5f5);
+  background-color: var(--color-space, #f3f3f3);
   position: relative;
   overflow: hidden;
   min-width: 0;
@@ -154,7 +200,9 @@ body {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: var(--space-sm, 8px);
   width: 100%;
+  min-width: 0;
 }
 
 .pdf-document-info {
@@ -162,22 +210,32 @@ body {
   align-items: center;
   gap: var(--space-sm, 8px);
   font-size: var(--font-size-xs, 0.75rem);
+  min-width: 0;
 }
 
 .pdf-page-counter {
   font-family: var(--font-mono, 'Consolas', monospace);
   color: var(--color-muted, #616161);
+  background-color: var(--color-bg-secondary, #f5f5f5);
+  border: 1px solid var(--color-border-light, #ebebeb);
+  padding: 2px 6px;
+  border-radius: var(--radius-sm, 4px);
+  flex-shrink: 0;
 }
 
 .pdf-document-name {
   color: var(--color-fg, #242424);
-  font-weight: var(--font-weight-medium, 600);
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .pdf-quick-buttons {
   display: flex;
   align-items: center;
-  gap: var(--space-xs, 4px);
+  gap: 6px;
+  flex-shrink: 0;
 }
 
 /* Preview Container & Dropzone */
@@ -188,14 +246,11 @@ body {
   align-items: center;
   justify-content: center;
   padding: var(--space-xl, 32px);
-  background-image: 
-    linear-gradient(45deg, var(--color-border-light, #f0f0f0) 25%, transparent 25%),
-    linear-gradient(-45deg, var(--color-border-light, #f0f0f0) 25%, transparent 25%),
-    linear-gradient(45deg, transparent 75%, var(--color-border-light, #f0f0f0) 75%),
-    linear-gradient(-45deg, transparent 75%, var(--color-border-light, #f0f0f0) 75%);
-  background-size: 20px 20px;
-  background-position: 0 0, 0 10px, 10px -10px, -10px 0;
-  overflow: hidden;
+  background-color: var(--color-space, #f5f5f5);
+  background-image:
+    radial-gradient(var(--color-border, #d6d6d6) 1px, transparent 1px);
+  background-size: 16px 16px;
+  overflow: auto;
 }
 
 .pdf-dropzone {
@@ -203,47 +258,71 @@ body {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: var(--space-xl, 32px);
+  padding: 36px 32px;
   text-align: center;
   background-color: var(--color-card-bg, #ffffff);
-  border: 1px dashed var(--color-border, #e0e0e0);
+  border: 1.5px dashed var(--color-border, #d1d1d1);
   border-radius: var(--radius-md, 8px);
-  box-shadow: var(--shadow-elev-1, 0 2px 4px rgba(0, 0, 0, 0.04));
+  box-shadow: var(--shadow-elev-1, 0 2px 8px rgba(0, 0, 0, 0.05));
+  width: 100%;
   max-width: 380px;
+  cursor: pointer;
+  transition: border-color var(--transition-fast, 150ms ease),
+              background-color var(--transition-fast, 150ms ease),
+              box-shadow var(--transition-fast, 150ms ease);
+}
+
+.pdf-dropzone:hover {
+  border-color: var(--color-primary, #0078d4);
+  background-color: var(--color-card-hover, #fafcff);
+  box-shadow: 0 4px 14px rgba(0, 120, 212, 0.08);
 }
 
 .pdf-upload-icon {
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
   display: flex;
   align-items: center;
   justify-content: center;
-  margin-bottom: var(--space-sm, 8px);
+  margin-bottom: 12px;
+  border-radius: 50%;
+  background-color: rgba(0, 120, 212, 0.08);
   color: var(--color-primary, #0078d4);
 }
 
 .pdf-icon {
-  width: 24px;
-  height: 24px;
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+
+.pdf-upload-icon .pdf-icon {
+  width: 22px;
+  height: 22px;
 }
 
 .pdf-dropzone-title {
-  margin: 0 0 var(--space-xxs, 2px);
-  font-size: var(--font-size-base, 1rem);
-  font-weight: var(--font-weight-medium, 600);
+  margin: 0 0 4px;
+  font-size: 0.9375rem;
+  font-weight: 600;
   color: var(--color-fg, #242424);
 }
 
 .pdf-dropzone-description {
-  margin: 0 0 var(--space-md, 16px);
+  margin: 0 0 16px;
   font-size: var(--font-size-xs, 0.75rem);
   color: var(--color-muted, #616161);
 }
 
 .pdf-supported-formats {
   font-size: 11px;
-  color: var(--color-light, #8a8a8a);
-  display: flex;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  color: var(--color-muted, #707070);
+  background-color: var(--color-bg-secondary, #f5f5f5);
+  padding: 4px 10px;
+  border-radius: 999px;
+  display: inline-flex;
   gap: 6px;
   align-items: center;
 }
@@ -252,18 +331,19 @@ body {
 .pdf-stage-hud {
   display: flex;
   align-items: center;
-  gap: var(--space-sm, 8px);
-  height: 48px;
-  padding: 0 var(--space-md, 16px);
+  gap: 6px;
+  min-height: 48px;
+  padding: 6px var(--space-md, 16px);
   background-color: var(--color-surface, #ffffff);
   border-top: 1px solid var(--color-border, #e0e0e0);
   flex-shrink: 0;
+  flex-wrap: wrap;
 }
 
 .pdf-zoom-controls {
   display: flex;
   align-items: center;
-  gap: var(--space-xs, 4px);
+  gap: 4px;
 }
 
 .pdf-icon-button {
@@ -273,31 +353,34 @@ body {
   width: 28px;
   height: 28px;
   border-radius: var(--radius-sm, 4px);
-  display: flex;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
   color: var(--color-fg, #242424);
-  transition: background-color var(--transition-fast, 100ms);
+  transition: background-color var(--transition-fast, 100ms), border-color var(--transition-fast, 100ms);
 }
 
 .pdf-icon-button:hover {
   background-color: var(--color-card-hover, #f5f5f5);
+  border-color: var(--color-muted, #8a8a8a);
 }
 
 .pdf-zoom-label {
   font-family: var(--font-mono, 'Consolas', monospace);
   font-size: var(--font-size-xs, 0.75rem);
-  color: var(--color-muted, #616161);
-  min-width: 40px;
+  font-weight: 500;
+  color: var(--color-fg, #242424);
+  min-width: 44px;
   text-align: center;
+  user-select: none;
 }
 
 .pdf-hud-divider {
   width: 1px;
   height: 20px;
   background-color: var(--color-border, #e0e0e0);
-  margin: 0 var(--space-xs, 4px);
+  margin: 0 4px;
 }
 
 .pdf-hud-button {
@@ -305,20 +388,27 @@ body {
   border: 1px solid var(--color-border, #e0e0e0);
   background-color: var(--color-surface, #ffffff);
   height: 28px;
-  padding: 0 8px;
+  padding: 0 10px;
   border-radius: var(--radius-sm, 4px);
+  font-family: var(--font-base, 'Segoe UI', sans-serif);
   font-size: var(--font-size-xs, 0.75rem);
-  font-weight: var(--font-weight-medium, 600);
+  font-weight: 600;
   color: var(--color-fg, #242424);
   cursor: pointer;
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  transition: background-color var(--transition-fast, 100ms);
+  gap: 5px;
+  transition: background-color var(--transition-fast, 100ms), border-color var(--transition-fast, 100ms);
 }
 
 .pdf-hud-button:hover {
   background-color: var(--color-card-hover, #f5f5f5);
+  border-color: var(--color-muted, #8a8a8a);
+}
+
+.pdf-hud-button .pdf-icon {
+  width: 14px;
+  height: 14px;
 }
 
 .pdf-ocr-button {
@@ -339,33 +429,32 @@ body {
 
 .pdf-inspector-heading {
   display: flex;
-  flex-direction: column;
-  gap: 2px;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
   margin-bottom: var(--space-md, 16px);
-  padding-bottom: var(--space-sm, 8px);
+  padding-bottom: 10px;
   border-bottom: 1px solid var(--color-border, #e0e0e0);
 }
 
 .pdf-inspector-title {
   margin: 0;
   font-family: var(--font-heading, 'Segoe UI', sans-serif);
-  font-size: var(--font-size-xs, 0.75rem);
-  font-weight: var(--font-weight-medium, 600);
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--color-muted, #616161);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--color-fg, #242424);
 }
 
 .pdf-inspector-subtitle {
-  font-size: var(--font-size-xs, 0.75rem);
-  color: var(--color-light, #8a8a8a);
+  font-size: 11px;
+  color: var(--color-muted, #707070);
 }
 
 .pdf-tool-container {
   display: flex;
   flex-direction: column;
-  gap: var(--space-md, 16px);
-  height: 100%;
+  gap: 18px;
+  flex: 1;
 }
 
 .pdf-section-heading {
@@ -378,16 +467,16 @@ body {
   margin: 0;
   font-family: var(--font-heading, 'Segoe UI', sans-serif);
   font-size: var(--font-size-xs, 0.75rem);
-  font-weight: var(--font-weight-medium, 600);
+  font-weight: 600;
   text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--color-muted, #616161);
+  letter-spacing: 0.04em;
+  color: var(--color-fg, #323130);
 }
 
 .pdf-section-description {
   margin: 0;
   font-size: var(--font-size-xs, 0.75rem);
-  color: var(--color-light, #8a8a8a);
+  color: var(--color-muted, #616161);
 }
 
 /* ==========================================================================
@@ -404,24 +493,35 @@ body {
   padding: 0 12px;
   font-family: var(--font-base, 'Segoe UI', sans-serif);
   font-size: var(--font-size-xs, 0.75rem);
-  font-weight: var(--font-weight-medium, 600);
+  font-weight: 600;
   border-radius: var(--radius-sm, 4px);
   cursor: pointer;
   white-space: nowrap;
-  transition: background-color var(--transition-fast, 100ms), border-color var(--transition-fast, 100ms);
+  transition: background-color var(--transition-fast, 100ms),
+              border-color var(--transition-fast, 100ms),
+              transform 60ms ease;
+}
+
+.pdf-button:active:not(:disabled),
+.fluent-ui-btn:active:not(:disabled),
+.pdf-hud-button:active,
+.fluent-preset-btn:active,
+.editor-cancel-btn:active,
+.editor-save-btn:active {
+  transform: translateY(0.5px);
 }
 
 .pdf-button-secondary,
 .fluent-ui-btn-secondary {
   background-color: var(--color-surface, #ffffff);
   color: var(--color-fg, #242424);
-  border: 1px solid var(--color-border, #e0e0e0);
+  border: 1px solid var(--color-border, #d1d1d1);
 }
 
 .pdf-button-secondary:hover:not(:disabled),
 .fluent-ui-btn-secondary:hover:not(:disabled) {
   background-color: var(--color-card-hover, #f5f5f5);
-  border-color: var(--color-muted, #616161);
+  border-color: var(--color-muted, #8a8a8a);
 }
 
 .pdf-button-primary,
@@ -441,7 +541,7 @@ body {
 .fluent-ui-btn:disabled {
   background-color: var(--color-btn-disabled-bg, #f3f2f1);
   color: var(--color-btn-disabled-fg, #a19f9d);
-  border-color: var(--color-border-light, #f0f0f0);
+  border-color: var(--color-border-light, #e8e8e8);
   cursor: not-allowed;
 }
 
@@ -455,13 +555,13 @@ body {
 .pdf-control-group {
   display: flex;
   flex-direction: column;
-  gap: var(--space-xs, 4px);
+  gap: 6px;
 }
 
 .pdf-control-label {
   margin: 0;
   font-size: var(--font-size-xs, 0.75rem);
-  font-weight: var(--font-weight-medium, 600);
+  font-weight: 600;
   color: var(--color-fg, #242424);
 }
 
@@ -470,7 +570,7 @@ body {
 .pdf-button-grid {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
-  gap: var(--space-xs, 4px);
+  gap: 6px;
 }
 
 .pdf-export-grid {
@@ -486,18 +586,18 @@ body {
   padding: 0 var(--space-sm, 8px);
   font-family: var(--font-base, 'Segoe UI', sans-serif);
   font-size: var(--font-size-xs, 0.75rem);
-  font-weight: var(--font-weight-medium, 600);
+  font-weight: 600;
   color: var(--color-fg, #242424);
   background-color: var(--color-surface, #ffffff);
-  border: 1px solid var(--color-border, #e0e0e0);
+  border: 1px solid var(--color-border, #d1d1d1);
   border-radius: var(--radius-sm, 4px);
   cursor: pointer;
-  transition: all var(--transition-fast, 100ms);
+  transition: background-color var(--transition-fast, 100ms), border-color var(--transition-fast, 100ms);
 }
 
 .fluent-preset-btn:hover {
   background-color: var(--color-card-hover, #f5f5f5);
-  border-color: var(--color-muted, #616161);
+  border-color: var(--color-muted, #8a8a8a);
 }
 
 .fluent-preset-btn.is-active {
@@ -510,22 +610,32 @@ body {
 .fluent-slider-container {
   display: flex;
   flex-direction: column;
-  gap: var(--space-xs, 4px);
+  gap: 8px;
+  padding: 10px 12px;
+  background-color: var(--color-surface, #ffffff);
+  border: 1px solid var(--color-border, #e0e0e0);
+  border-radius: var(--radius-sm, 4px);
 }
 
 .fluent-slider-header {
   display: flex;
   justify-content: space-between;
+  align-items: center;
   font-size: var(--font-size-xs, 0.75rem);
 }
 
 .fluent-slider-label {
+  font-weight: 600;
   color: var(--color-fg, #242424);
 }
 
 .fluent-slider-val {
   font-family: var(--font-mono, 'Consolas', monospace);
-  color: var(--color-muted, #616161);
+  font-size: 11px;
+  color: var(--color-primary, #0078d4);
+  background-color: rgba(0, 120, 212, 0.08);
+  padding: 1px 6px;
+  border-radius: 3px;
 }
 
 .fluent-range-input {
@@ -533,8 +643,8 @@ body {
   appearance: none;
   width: 100%;
   height: 4px;
-  background: var(--color-border, #e0e0e0);
-  border-radius: var(--radius-full, 9999px);
+  background: var(--color-border, #d1d1d1);
+  border-radius: 9999px;
   outline: none;
   cursor: pointer;
 }
@@ -542,19 +652,29 @@ body {
 .fluent-range-input::-webkit-slider-thumb {
   -webkit-appearance: none;
   appearance: none;
-  width: 14px;
-  height: 14px;
-  border-radius: var(--radius-circle, 50%);
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
   background: var(--color-primary, #0078d4);
-  border: 2px solid var(--color-surface, #ffffff);
-  box-shadow: 0 0 0 1px var(--color-border, #e0e0e0), var(--shadow-elev-1, 0 2px 4px rgba(0, 0, 0, 0.04));
+  border: 3px solid var(--color-surface, #ffffff);
+  box-shadow: 0 0 0 1px var(--color-border, #bdbdbd), 0 1px 3px rgba(0, 0, 0, 0.16);
   cursor: pointer;
-  transition: transform var(--transition-fast, 100ms);
+  transition: transform 100ms ease, background-color 100ms ease;
 }
 
 .fluent-range-input::-webkit-slider-thumb:hover {
-  transform: scale(1.15);
+  transform: scale(1.12);
   background: var(--color-primary-hover, #106ebe);
+}
+
+.fluent-range-input::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--color-primary, #0078d4);
+  border: 3px solid var(--color-surface, #ffffff);
+  box-shadow: 0 0 0 1px var(--color-border, #bdbdbd), 0 1px 3px rgba(0, 0, 0, 0.16);
+  cursor: pointer;
 }
 
 /* Selects & Textareas */
@@ -565,7 +685,7 @@ body {
   font-size: var(--font-size-xs, 0.75rem);
   color: var(--color-fg, #242424);
   background-color: var(--color-input-bg, #ffffff);
-  border: 1px solid var(--color-border, #e0e0e0);
+  border: 1px solid var(--color-border, #d1d1d1);
   border-radius: var(--radius-sm, 4px);
   outline: none;
   transition: border-color var(--transition-fast, 100ms);
@@ -587,11 +707,11 @@ body {
 .pdf-select:focus,
 .pdf-textarea:focus {
   border-color: var(--color-input-focus, #0078d4);
-  box-shadow: inset 0 -1px 0 var(--color-input-focus, #0078d4);
+  box-shadow: inset 0 -1.5px 0 var(--color-input-focus, #0078d4);
 }
 
 /* ==========================================================================
-   Merge & Upload components
+   Merge & Upload Components
    ========================================================================== */
 .pdf-merge-list {
   background-color: var(--color-surface, #ffffff);
@@ -619,10 +739,10 @@ body {
   padding: 0 12px;
   font-family: var(--font-base, 'Segoe UI', sans-serif);
   font-size: var(--font-size-xs, 0.75rem);
-  font-weight: var(--font-weight-medium, 600);
+  font-weight: 600;
   background-color: var(--color-surface, #ffffff);
   color: var(--color-fg, #242424);
-  border: 1px solid var(--color-border, #e0e0e0);
+  border: 1px solid var(--color-border, #d1d1d1);
   border-radius: var(--radius-sm, 4px);
   cursor: pointer;
   overflow: hidden;
@@ -631,7 +751,7 @@ body {
 
 .pdf-merge-upload:hover {
   background-color: var(--color-card-hover, #f5f5f5);
-  border-color: var(--color-muted, #616161);
+  border-color: var(--color-muted, #8a8a8a);
 }
 
 .pdf-hidden-input {
@@ -655,18 +775,20 @@ body {
   margin-top: auto;
   display: flex;
   flex-direction: column;
-  gap: var(--space-xs, 4px);
+  gap: 6px;
   background-color: var(--color-surface, #ffffff);
   border: 1px solid var(--color-border, #e0e0e0);
   border-radius: var(--radius-sm, 4px);
-  padding: var(--space-md, 16px);
+  padding: 12px 14px;
 }
 
 .pdf-summary-title {
-  margin: 0 0 var(--space-xxs, 2px);
+  margin: 0 0 4px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--color-border-light, #f0f0f0);
   font-family: var(--font-heading, 'Segoe UI', sans-serif);
-  font-size: var(--font-size-xs, 0.75rem);
-  font-weight: var(--font-weight-medium, 600);
+  font-size: 11px;
+  font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.05em;
   color: var(--color-muted, #616161);
@@ -675,6 +797,7 @@ body {
 .pdf-summary-row {
   display: flex;
   justify-content: space-between;
+  align-items: center;
   font-size: var(--font-size-xs, 0.75rem);
   color: var(--color-muted, #616161);
 }
@@ -682,7 +805,7 @@ body {
 .pdf-summary-row strong {
   font-family: var(--font-mono, 'Consolas', monospace);
   color: var(--color-fg, #242424);
-  font-weight: var(--font-weight-regular, 400);
+  font-weight: 500;
 }
 
 .pdf-export-summary {
@@ -700,7 +823,7 @@ body {
 .pdf-export-summary strong {
   font-family: var(--font-mono, 'Consolas', monospace);
   color: var(--color-fg, #242424);
-  font-weight: var(--font-weight-regular, 400);
+  font-weight: 500;
   text-align: right;
 }
 
@@ -730,21 +853,21 @@ body {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  height: 30px;
-  padding: 0 12px;
+  height: 32px;
+  padding: 0 14px;
   font-family: var(--font-base, 'Segoe UI', sans-serif);
   font-size: var(--font-size-xs, 0.75rem);
-  font-weight: var(--font-weight-medium, 600);
+  font-weight: 600;
   background-color: var(--color-surface, #ffffff);
   color: var(--color-fg, #242424);
-  border: 1px solid var(--color-border, #e0e0e0);
+  border: 1px solid var(--color-border, #d1d1d1);
   border-radius: var(--radius-sm, 4px);
   cursor: pointer;
-  transition: all var(--transition-fast, 100ms);
+  transition: background-color var(--transition-fast, 100ms), border-color var(--transition-fast, 100ms), color var(--transition-fast, 100ms);
 }
 
 .editor-cancel-btn:hover {
-  background-color: var(--color-card-hover, #f5f5f5);
+  background-color: rgba(209, 52, 56, 0.06);
   color: var(--color-danger, #a80000);
   border-color: var(--color-danger, #a80000);
 }
@@ -754,22 +877,33 @@ body {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  height: 30px;
-  padding: 0 12px;
+  height: 32px;
+  padding: 0 16px;
   font-family: var(--font-base, 'Segoe UI', sans-serif);
   font-size: var(--font-size-xs, 0.75rem);
-  font-weight: var(--font-weight-medium, 600);
+  font-weight: 600;
   background-color: var(--color-primary, #0078d4);
   color: var(--color-primary-fg, #ffffff);
   border: 1px solid var(--color-primary, #0078d4);
   border-radius: var(--radius-sm, 4px);
   cursor: pointer;
-  transition: all var(--transition-fast, 100ms);
+  transition: background-color var(--transition-fast, 100ms), border-color var(--transition-fast, 100ms);
 }
 
 .editor-save-btn:hover {
   background-color: var(--color-primary-hover, #106ebe);
   border-color: var(--color-primary-hover, #106ebe);
+}
+
+/* ==========================================================================
+   Accessible Focus Ring
+   ========================================================================== */
+.editor-shell-wrapper button:focus-visible,
+.editor-shell-wrapper input:focus-visible,
+.editor-shell-wrapper select:focus-visible,
+.editor-shell-wrapper textarea:focus-visible {
+  outline: 2px solid var(--color-primary, #0078d4);
+  outline-offset: 1px;
 }
 
 /* ==========================================================================
@@ -792,6 +926,10 @@ body {
   .pdf-workspace {
     grid-template-columns: 1fr;
     overflow-y: auto;
+  }
+
+  .pdf-preview-container {
+    min-height: 320px;
   }
 
   .pdf-inspector {

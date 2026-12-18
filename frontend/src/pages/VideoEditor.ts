@@ -1,4 +1,5 @@
 import '../../css/videoeditor.css';
+import { consumePendingMediaUpload } from './upload-handoff';
 import {
 	div,
 } from '../components/ui/dom';
@@ -96,6 +97,7 @@ import {
 	seekVideoTo as seekVideoToController,
 } from './video-editor/media';
 export async function createVideoEditorPage(): Promise < HTMLElement > {
+	const pendingUpload = consumePendingMediaUpload('/videos');
 	// ============================================================
 	// 1. EDITOR STATE
 	// ============================================================
@@ -1451,6 +1453,10 @@ function renderTimelineTab() {
 			}, ], ), ), );
 	}
 	renderToolControls();
-	void hydrateProjectState();
+	if (pendingUpload) {
+		setVideoFile(pendingUpload.file);
+	} else {
+		void hydrateProjectState();
+	}
 	return root;
 }

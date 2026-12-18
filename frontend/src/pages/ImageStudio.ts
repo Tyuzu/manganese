@@ -1,4 +1,5 @@
 import '../../css/imagestudio.css';
+import { consumePendingMediaUpload } from './upload-handoff';
 
 async function importRemote<T>(url: string): Promise<T> {
   return await import(/* @vite-ignore */ url);
@@ -51,6 +52,7 @@ import {
 import { mergeAdjustmentFilters as mergedAdjustmentFilters } from './image-studio/adjustments';
 
 export function createImageEditorPage(): HTMLDivElement {
+  const pendingUpload = consumePendingMediaUpload('/images');
   const root = buildImageStudioShell();
 
   let renderer = new WorkerRenderer();
@@ -854,7 +856,7 @@ export function createImageEditorPage(): HTMLDivElement {
 
   async function openImageFiles(files: FileList | File[]): Promise<void> {
     for (const file of Array.from(files)) {
-      if (!file.type.startsWith("image/")) continue;
+      if (!file.type.startsWith("image/") && !/\.(png|jpe?g|webp|gif|bmp|svg|avif)$/i.test(file.name)) continue;
 
       setLoading(true);
 
@@ -2276,7 +2278,11 @@ export function createImageEditorPage(): HTMLDivElement {
   refreshRendererStatus();
 
   void refreshSavedProjects();
-  void restoreRecentProjects();
+  if (pendingUpload) {
+    void openImageFiles([pendingUpload.file]);
+  } else {
+    void restoreRecentProjects();
+  }
 
   return root;
 }

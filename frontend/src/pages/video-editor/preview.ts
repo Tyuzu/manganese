@@ -17,10 +17,8 @@ export function setPreviewInteractionState(
   button.textContent = enabled
     ? 'Preview Controls: ON'
     : 'Preview Controls: OFF';
-
-  button.className = enabled
-    ? 've-rounded-xl ve-border ve-border-violet-500/70 ve-bg-violet-600/20 ve-px-3 ve-py-2 ve-text-[10px] ve-font-bold ve-uppercase ve-tracking-[0.12em] ve-text-violet-100 ve-transition ve-hover:bg-violet-500/20'
-    : 've-rounded-xl ve-border ve-border-slate-700 ve-bg-slate-800/80 ve-px-3 ve-py-2 ve-text-[10px] ve-font-bold ve-uppercase ve-tracking-[0.12em] ve-text-slate-300 ve-transition ve-hover:border-slate-500 ve-hover:text-white';
+  button.classList.toggle('is-active', enabled);
+  button.setAttribute('aria-pressed', String(enabled));
 
   if (!enabled) {
     viewportZoom.isDragging = false;
