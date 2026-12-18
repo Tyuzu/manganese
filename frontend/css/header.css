@@ -30,10 +30,10 @@
 
     width: 100%;
     max-width: var(--max-width);
-    min-height: 60px;
+    min-height: 56px;
 
     margin: 0 auto;
-    padding: var(--space-sm) var(--container-padding);
+    padding: 2px 8px;
 
     box-sizing: border-box;
 }

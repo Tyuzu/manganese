@@ -87,6 +87,28 @@
     background: rgba(0, 120, 212, 0.12);
 }
 
+.nav-links {
+    min-height: 44px;
+    flex-wrap: nowrap;
+    gap: 4px;
+    padding: 4px 8px;
+}
+
+.nav-link {
+    min-height: 36px;
+    gap: 7px;
+    padding: 0 10px;
+    border-radius: 8px;
+    font-size: 13px;
+    letter-spacing: -0.01em;
+    transition:
+        color 150ms ease,
+        background-color 150ms ease,
+        border-color 150ms ease,
+        transform 150ms ease,
+        box-shadow 150ms ease;
+}
+
 /* ============================================
    NAVIGATION ICONS
 ============================================ */
@@ -439,6 +461,17 @@
 
     .nav-link-icon {
         width: 16px;
+    }
+}
+
+@media (min-width: 761px) {
+    .nav-links {
+        min-height: 44px;
+        padding: 4px 8px;
+    }
+
+    .nav-link {
+        padding-inline: 10px;
     }
 }
 
