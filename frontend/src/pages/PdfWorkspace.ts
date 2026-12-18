@@ -41,6 +41,7 @@ import {
 } from './pdf/ui';
 import { createIcon, createId, getFileType } from './pdf/utils';
 import { consumePendingMediaUpload } from './upload-handoff';
+import { loadPdfWorkspace, savePdfWorkspace } from './pdf/storage';
 
 async function importRemote<T>(url: string): Promise<T> {
   return await import(/* @vite-ignore */ url);
@@ -456,7 +457,7 @@ export async function createPdfScannerPage(): Promise<HTMLElement> {
 
   const modalFooter = createEditorFooter(
     resetEditor,
-    () => triggerExport('pdf'),
+    saveWorkspaceLocally,
   );
 
   const {
@@ -1235,6 +1236,74 @@ export async function createPdfScannerPage(): Promise<HTMLElement> {
     showToast('Adjustments reset', 'success');
   }
 
+  async function saveWorkspaceLocally() {
+    if (!uploadedFile || !uploadedFileType || !uploadedFileName) {
+      showToast('Upload a document before saving', 'error');
+      return;
+    }
+
+    try {
+      await savePdfWorkspace({
+        sourceFile: uploadedFile,
+        fileName: uploadedFileName,
+        fileType: uploadedFileType,
+        sourceMimeType: uploadedFile.type,
+        pages: pages.map((page) => ({ ...page })),
+        selectedPageIndex,
+        brightness,
+        contrast,
+        grayscale,
+        scanPreset,
+        deskewAngle,
+        zoomLevel,
+        ocrEnabled,
+        ocrLanguage,
+        extractedText,
+        savedAt: Date.now(),
+      });
+      showToast('Workspace saved locally on this device', 'success');
+    } catch (error) {
+      console.error('PDF workspace save failed:', error);
+      showToast('Could not save workspace locally', 'error');
+    }
+  }
+
+  async function restoreSavedWorkspace() {
+    try {
+      const saved = await loadPdfWorkspace();
+      if (!saved || destroyed || uploadedFile) return;
+
+      const file = new File([saved.sourceFile], saved.fileName, {
+        type: saved.sourceMimeType,
+      });
+      await loadDocumentFile(file);
+
+      if (destroyed || uploadedFile !== file) return;
+
+      pages = saved.pages.map((page) => ({ ...page }));
+      selectedPageIndex = Math.min(
+        Math.max(0, saved.selectedPageIndex),
+        Math.max(0, pages.length - 1),
+      );
+      brightness = saved.brightness;
+      contrast = saved.contrast;
+      grayscale = saved.grayscale;
+      scanPreset = saved.scanPreset;
+      deskewAngle = saved.deskewAngle;
+      zoomLevel = saved.zoomLevel;
+      ocrEnabled = saved.ocrEnabled;
+      ocrLanguage = saved.ocrLanguage;
+      extractedText = saved.extractedText;
+
+      await renderDocumentPreview();
+      renderToolControls();
+      showToast('Restored locally saved workspace', 'success');
+    } catch (error) {
+      console.error('PDF workspace restore failed:', error);
+      showToast('Could not restore the locally saved workspace', 'error');
+    }
+  }
+
   // --------------------------------------------------
   // Cleanup
   // --------------------------------------------------
@@ -1275,6 +1344,8 @@ export async function createPdfScannerPage(): Promise<HTMLElement> {
   const pendingUpload = consumePendingMediaUpload('/pdf');
   if (pendingUpload) {
     void loadDocumentFile(pendingUpload.file);
+  } else {
+    void restoreSavedWorkspace();
   }
 
   return root;

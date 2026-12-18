@@ -1379,8 +1379,10 @@
   }
 
   .pdf-editor-root .pdf-stage > .pdf-tablist {
-    width: max-content;
-    min-width: 100%;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    flex: 0 1 auto;
     border: 0;
     border-top: 1px solid var(--color-border);
     border-bottom: 1px solid var(--color-border);
@@ -1451,12 +1453,19 @@
   }
 
   .pdf-editor-root .pdf-stage-hud {
-    min-height: 56px;
-    flex-wrap: nowrap;
-    gap: 6px;
-    overflow-x: auto;
-    padding: 8px 12px;
-    scrollbar-width: none;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    min-height: 0;
+    gap: 8px;
+    flex-wrap: initial;
+    overflow: visible;
+    padding: 10px 12px;
+  }
+
+  .pdf-editor-root .pdf-zoom-controls {
+    grid-column: 1 / -1;
+    justify-content: center;
+    gap: 8px;
   }
 
   .pdf-editor-root .pdf-stage-hud::-webkit-scrollbar {
@@ -1467,21 +1476,30 @@
   .pdf-editor-root .pdf-hud-button {
     flex: 0 0 auto;
     min-width: 34px;
-    height: 34px;
+    height: 40px;
+  }
+
+  .pdf-editor-root .pdf-hud-button {
+    width: 100%;
+    justify-content: center;
+    padding-inline: 4px;
+    white-space: nowrap;
   }
 
   .pdf-editor-root .pdf-zoom-label {
-    min-width: 38px;
-    font-size: 0.68rem;
+    min-width: 44px;
+    font-size: 0.75rem;
   }
 
   .pdf-editor-root .pdf-hud-divider {
-    margin-inline: 1px;
+    display: none;
   }
 
   .pdf-editor-root .pdf-ocr-button {
-    margin-left: auto;
-    padding-inline: 9px;
+    width: 100%;
+    margin-left: 0;
+    padding-inline: 4px;
+    font-size: 0.68rem;
   }
 
   .pdf-editor-root .pdf-inspector {
@@ -1508,7 +1526,6 @@
   .pdf-editor-root .pdf-thumbnail-actions {
     opacity: 1;
   }
-
   .pdf-editor-root .pdf-page-actions {
     gap: 7px;
   }
@@ -1569,5 +1586,35 @@
   .pdf-editor-root *::after {
     scroll-behavior: auto !important;
     transition-duration: 0.01ms !important;
+  }
+}
+
+.pdf-editor-surface:fullscreen {
+  width: 100%;
+  max-width: none;
+  height: 100dvh;
+  min-height: 0;
+  max-height: 100dvh;
+  margin: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 0;
+}
+
+.pdf-editor-surface:fullscreen .editor-shell-wrapper {
+  height: 100%;
+  min-height: 0;
+}
+
+@media (max-width: 768px) {
+  .pdf-editor-surface:fullscreen .editor-shell-wrapper {
+    overflow: hidden;
+  }
+
+  .pdf-editor-surface:fullscreen .pdf-workspace {
+    min-height: 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
   }
 }
