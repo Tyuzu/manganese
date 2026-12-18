@@ -386,6 +386,48 @@
     }
 }
 
+/* Flat navigation with a restrained active state */
+.nav-bar {
+    background: var(--color-surface);
+    box-shadow: none;
+}
+
+.nav-link {
+    border-radius: 6px;
+    transition: color 150ms ease, background-color 150ms ease;
+}
+
+.nav-link:hover {
+    background: color-mix(in srgb, var(--color-bg-tertiary) 72%, transparent);
+    transform: none;
+}
+
+.nav-link.is-active,
+.nav-link.is-active:hover {
+    color: var(--color-fg);
+    background: transparent;
+    border-color: transparent;
+    box-shadow: none;
+}
+
+.nav-link.is-active .nav-link-icon {
+    color: var(--color-primary);
+}
+
+.nav-link-indicator {
+    bottom: 1px;
+    width: 18px;
+    height: 2px;
+    background: color-mix(in srgb, var(--color-primary) 78%, var(--color-fg));
+    opacity: 0;
+    transform: translateX(-50%) scaleX(0.7);
+}
+
+.nav-link.is-active .nav-link-indicator {
+    opacity: 1;
+    transform: translateX(-50%) scaleX(1);
+}
+
 @media (max-width: 480px) {
     .nav-links {
         padding-inline: 10px;

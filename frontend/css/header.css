@@ -396,3 +396,36 @@
         animation-duration: 0.01ms !important;
     }
 }
+
+/* Quiet, typographic brand treatment */
+.app-header {
+    background: var(--color-surface);
+    border-bottom-color: color-mix(in srgb, var(--color-border) 82%, transparent);
+}
+
+.brand-block {
+    gap: 10px;
+}
+
+.brand-mark {
+    width: auto;
+    height: auto;
+    color: color-mix(in srgb, var(--color-primary) 76%, var(--color-fg));
+    background: transparent;
+    border-radius: 0;
+    font-family: Georgia, 'Times New Roman', serif;
+    font-size: 32px;
+    font-weight: 600;
+    line-height: 1;
+}
+
+.brand-copy h1 {
+    font-size: 1.15rem;
+    font-weight: 650;
+    letter-spacing: -0.035em;
+}
+
+.header-action-btn {
+    border-radius: 6px;
+    font-weight: 600;
+}
