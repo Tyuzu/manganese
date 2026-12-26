@@ -1,7 +1,7 @@
 {
   "id": "/",
-  "name": "Pixellete",
-  "short_name": "Pixellete",
+  "name": "PicSlate",
+  "short_name": "PicSlate",
   "description": "Creative workspace for image, PDF, scan, and video editing.",
   "start_url": "/?source=pwa",
   "scope": "/",
@@ -101,7 +101,7 @@
       "sizes": "1920x1080",
       "type": "image/png",
       "form_factor": "wide",
-      "label": "Pixellete Desktop Editor"
+      "label": "PicSlate Desktop Editor"
     },
     {
       "src": "/screenshots/mobile-scanner.webp",

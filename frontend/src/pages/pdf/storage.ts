@@ -1,6 +1,6 @@
 import type { ScannerPageItem, ScanPreset } from './types';
 
-const DB_NAME = 'pixellete-pdf-workspace';
+const DB_NAME = 'picslate-pdf-workspace';
 const DB_VERSION = 2;
 const STORE_NAME = 'projects';
 const CURRENT_PROJECT_KEY = 'current';

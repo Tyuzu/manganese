@@ -2287,7 +2287,7 @@ export function createImageEditorPage(): HTMLDivElement {
   return root;
 }
 
-const ACTIVE_PROJECT_KEY = 'pixellete:image-studio.active-project';
+const ACTIVE_PROJECT_KEY = 'picslate:image-studio.active-project';
 
 function rememberActiveProject(id: string | null): void {
   try {

@@ -54,7 +54,7 @@ export function renderLayout(): HTMLElement {
 
   const footerEl = footer(
     { className: 'app-footer' },
-    p({}, 'Pixellete © 2026')
+    p({}, 'PicSlate © 2026')
   );
 
   contentPane.append(headerEl, mainEl, footerEl);

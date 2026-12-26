@@ -1,6 +1,13 @@
 <!doctype html>
 <html lang="en">
+
 <head>
+  <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-PW3ZCVC8"></script>
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag() { dataLayer.push(arguments); }
+    gtag('js', new Date());
+  </script>
   <!-- ==========================================
        CORE DOCUMENT & SECURITY CONFIGURATION
   =========================================== -->
@@ -9,17 +16,15 @@
   <meta name="referrer" content="strict-origin-when-cross-origin" />
   <meta name="format-detection" content="telephone=no" />
 
-  <title>Pixellete | Online Image, Video &amp; PDF Workspace</title>
-  <meta
-    name="description"
-    content="Pixellete is an all-in-one creative workspace for image editing, video editing, document scanning, and PDF management. Create, edit, and manage your projects in one place."
-  />
-  <meta name="application-name" content="Pixellete" />
-  <meta name="author" content="Pixellete" />
+  <title>PicSlate | Online Image, Video &amp; PDF Workspace</title>
+  <meta name="description"
+    content="PicSlate is an all-in-one creative workspace for image editing, video editing, document scanning, and PDF management. Create, edit, and manage your projects in one place." />
+  <meta name="application-name" content="PicSlate" />
+  <meta name="author" content="PicSlate" />
   <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
 
   <!-- Replace with your actual production URL -->
-  <link rel="canonical" href="https://pixellete.netlify.app/" />
+  <link rel="canonical" href="https://picslate.com/" />
 
   <!-- ==========================================
        THEME, PWA & MOBILE CONFIGURATION
@@ -30,7 +35,7 @@
 
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-title" content="Pixellete" />
+  <meta name="apple-mobile-web-app-title" content="PicSlate" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 
   <link rel="manifest" href="/manifest.json" />
@@ -46,18 +51,16 @@
        OPEN GRAPH / SOCIAL SHARING
   =========================================== -->
   <meta property="og:type" content="website" />
-  <meta property="og:site_name" content="Pixellete" />
+  <meta property="og:site_name" content="PicSlate" />
   <meta property="og:locale" content="en_US" />
-  <meta property="og:url" content="https://pixellete.netlify.app/" />
-  <meta property="og:title" content="Pixellete | Your Creative Workspace" />
-  <meta
-    property="og:description"
-    content="Edit images, create videos, scan documents, and manage PDFs with Pixellete, your all-in-one creative workspace."
-  />
-  <meta property="og:image" content="https://pixellete.netlify.app/images/og-image.png" />
+  <meta property="og:url" content="https://picslate.com/" />
+  <meta property="og:title" content="PicSlate | Your Creative Workspace" />
+  <meta property="og:description"
+    content="Edit images, create videos, scan documents, and manage PDFs with PicSlate, your all-in-one creative workspace." />
+  <meta property="og:image" content="https://picslate.com/images/og-image.png" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
-  <meta property="og:image:alt" content="Pixellete creative workspace interface" />
+  <meta property="og:image:alt" content="PicSlate creative workspace interface" />
 
   <!-- Twitter / X Cards (inherits og:title, og:description, og:image automatically) -->
   <meta name="twitter:card" content="summary_large_image" />
@@ -75,13 +78,13 @@
   {
     "@context": "https://schema.org",
     "@type": "WebApplication",
-    "name": "Pixellete",
-    "url": "https://pixellete.netlify.app/",
+    "name": "PicSlate",
+    "url": "https://picslate.com/",
     "description": "An all-in-one creative workspace for image editing, video editing, document scanning, and PDF management.",
     "applicationCategory": "MultimediaApplication",
     "operatingSystem": "All",
     "browserRequirements": "Requires JavaScript and a modern web browser (Chrome, Firefox, Safari, Edge).",
-    "screenshot": "https://pixellete.netlify.app/images/og-image.png",
+    "screenshot": "https://picslate.com/images/og-image.png",
     "featureList": [
       "Online Image Editing",
       "Video Editing",
@@ -106,10 +109,12 @@
 
   <!-- Fallback for disabled JavaScript -->
   <noscript>
-    <div style="max-width: 480px; margin: 4rem auto; padding: 2rem; font-family: system-ui, sans-serif; text-align: center; border: 1px solid #cbd5e1; border-radius: 12px;">
+    <div
+      style="max-width: 480px; margin: 4rem auto; padding: 2rem; font-family: system-ui, sans-serif; text-align: center; border: 1px solid #cbd5e1; border-radius: 12px;">
       <h1 style="font-size: 1.5rem; margin-bottom: 0.75rem;">JavaScript is Required</h1>
       <p style="color: #475569; line-height: 1.6;">
-        Pixellete requires JavaScript to run its image, video, and PDF tools. Please enable JavaScript in your browser settings and reload this page.
+        PicSlate requires JavaScript to run its image, video, and PDF tools. Please enable JavaScript in your browser
+        settings and reload this page.
       </p>
     </div>
   </noscript>
@@ -117,4 +122,5 @@
   <!-- Application Entry Point -->
   <script type="module" src="/src/main.ts"></script>
 </body>
+
 </html>
