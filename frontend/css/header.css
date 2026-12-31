@@ -495,3 +495,59 @@
     border-radius: 6px;
     font-weight: 600;
 }
+
+@media (max-width: 760px) {
+    .app-shell:has(.image-upload-page, .home-page-root) .app-header {
+        min-height: 48px;
+    }
+
+    .app-shell:has(.image-upload-page, .home-page-root) .brand-row {
+        position: relative;
+        z-index: 2;
+    }
+
+    .app-shell:has(.image-upload-page, .home-page-root) .header-meta {
+        position: absolute;
+        top: 7px;
+        left: 50%;
+        z-index: 3;
+        width: auto;
+        max-width: none;
+        margin: 0;
+        transform: translateX(-50%);
+    }
+
+    .app-shell:has(.image-upload-page, .home-page-root) .nav-shell {
+        position: static;
+        height: 0;
+    }
+
+    .app-shell:has(.image-upload-page, .home-page-root) .nav-bar {
+        position: static;
+        height: 0;
+        overflow: visible;
+    }
+
+    .app-shell:has(.image-upload-page, .home-page-root) .nav-mobile-header {
+        position: absolute;
+        top: 7px;
+        right: 8px;
+        z-index: 4;
+        width: auto;
+        height: auto;
+        min-height: 0;
+        padding: 0;
+    }
+
+    .app-shell:has(.image-upload-page, .home-page-root) .nav-links.is-open {
+        position: absolute;
+        top: 48px;
+        right: 8px;
+        z-index: 5;
+        width: min(280px, calc(100vw - 16px));
+        padding: 8px;
+        border: 1px solid var(--color-border);
+        border-radius: 12px;
+        box-shadow: var(--shadow-elev-3);
+    }
+}

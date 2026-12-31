@@ -126,8 +126,6 @@ export function buildImageStudioShell(): HTMLDivElement {
   actions.append(
     button('Open image', 'open'),
     button('Import project', 'import-project'),
-    button('Export project JSON', 'save-project'),
-    button('Flush all', 'flush-all'),
   );
 
   const savedProjects = createElement('select', 'ie-select', {
@@ -163,14 +161,6 @@ export function buildImageStudioShell(): HTMLDivElement {
     option.textContent = label;
     exportFormat.append(option);
   }
-
-  actions.append(
-    savedProjects,
-    exportFormat,
-    button('Share project', 'share-project'),
-    button('Delete saved', 'delete-saved-project'),
-    button('Export image', 'export', 'primary'),
-  );
 
   const fullscreenButton = button('⛶', 'toggle-fullscreen');
   fullscreenButton.className = 'ie-fullscreen-button';
@@ -572,14 +562,19 @@ export function buildImageStudioShell(): HTMLDivElement {
 
   rightSidebar.append(
     section('Export quality', [
+      field('Format', exportFormat),
       qualityField,
       qualityNote,
+      buttonRow(button('Export image', 'export', 'primary')),
     ]),
   );
 
   // Project
   rightSidebar.append(
     section('Project', [
+      savedProjects,
+      buttonRow(button('Export project JSON', 'save-project'), button('Share project', 'share-project')),
+      buttonRow(button('Delete saved', 'delete-saved-project'), button('Flush all', 'flush-all')),
       buttonRow(
         button('Reset edits', 'reset'),
         button('Close document', 'close'),
@@ -587,30 +582,77 @@ export function buildImageStudioShell(): HTMLDivElement {
     ]),
   );
 
-  // Layout
-  const mobileSidebarTabs = createElement('div', 'ie-mobile-sidebar-tabs', {
+  // Tool panels and tab navigation
+  const sidebarTabs = createElement('div', 'ie-mobile-sidebar-tabs ie-sidebar-tabs', {
     role: 'tablist',
-    'aria-label': 'Image sidebar panels',
+    'aria-label': 'Image editing tools',
   });
 
-  const leftSidebarTab = button('Tools', 'mobile-sidebar-tab-left', 'active');
-  leftSidebarTab.setAttribute('role', 'tab');
-  leftSidebarTab.setAttribute('aria-selected', 'true');
+  const sectionByTitle = new Map<string, HTMLElement>();
+  for (const sectionElement of [
+    ...Array.from(leftSidebar.querySelectorAll<HTMLElement>(':scope > details.ie-section')),
+    ...Array.from(rightSidebar.querySelectorAll<HTMLElement>(':scope > details.ie-section')),
+  ]) {
+    const sectionTitle = sectionElement.querySelector('summary')?.textContent?.trim();
+    if (sectionTitle) sectionByTitle.set(sectionTitle, sectionElement);
+  }
 
-  const rightSidebarTab = button('Adjust', 'mobile-sidebar-tab-right');
-  rightSidebarTab.setAttribute('role', 'tab');
-  rightSidebarTab.setAttribute('aria-selected', 'false');
+  const sidebarPanels = [
+    { key: 'tools', label: 'Tools', sections: ['Transform', 'View', 'Templates', 'Workflow'] },
+    { key: 'crop', label: 'Crop', sections: ['Crop · source pixels', 'Crop guides'] },
+    { key: 'masks', label: 'Masks', sections: ['Masks'] },
+    { key: 'adjust', label: 'Adjust', sections: ['Adjustments', 'Histogram & tone', 'Comparison'] },
+    { key: 'text', label: 'Text', sections: ['Text styling'] },
+    { key: 'export', label: 'Export', sections: ['Export quality', 'Project'] },
+  ];
 
-  const mobileStatus = createElement('span', 'ie-mobile-status', {
-    'data-role': 'mobile-status',
-    'aria-live': 'polite',
+  const panels = sidebarPanels.map(({ key, label, sections }, index) => {
+    const tabId = `ie-tab-${key}`;
+    const panelId = `ie-panel-${key}`;
+    const tab = button(label, 'select-sidebar-panel');
+    tab.dataset.panel = key;
+    tab.id = tabId;
+    tab.setAttribute('role', 'tab');
+    tab.setAttribute('aria-controls', panelId);
+    tab.setAttribute('aria-selected', String(index === 0));
+    tab.tabIndex = index === 0 ? 0 : -1;
+    if (index === 0) tab.classList.add('active');
+    sidebarTabs.append(tab);
+
+    const panel = createElement('aside', `ie-sidebar ie-tab-panel${index === 0 ? ' is-active' : ''}`, {
+      id: panelId,
+      role: 'tabpanel',
+      'aria-labelledby': tabId,
+      'data-panel': key,
+      tabindex: '0',
+    });
+    panel.setAttribute('aria-label', `${label} panel`);
+    panel.hidden = index !== 0;
+    for (const sectionTitle of sections) {
+      const sectionElement = sectionByTitle.get(sectionTitle);
+      if (sectionElement) panel.append(sectionElement);
+    }
+    return panel;
   });
-  mobileStatus.textContent = 'Ready';
 
-  mobileSidebarTabs.append(leftSidebarTab, rightSidebarTab);
+  leftSidebar.remove();
+  rightSidebar.remove();
+  sidebarTabs.addEventListener('keydown', (event) => {
+    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+    event.preventDefault();
+    const tabs = Array.from(sidebarTabs.querySelectorAll<HTMLButtonElement>('[role="tab"]'));
+    const currentIndex = tabs.indexOf(document.activeElement as HTMLButtonElement);
+    const nextIndex = event.key === 'Home'
+      ? 0
+      : event.key === 'End'
+        ? tabs.length - 1
+        : (currentIndex + (event.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length;
+    tabs[nextIndex]?.focus();
+    tabs[nextIndex]?.click();
+  });
 
-  const layout = createElement('div', 'ie-layout mobile-tab-left');
-  layout.append(leftSidebar, workspace, mobileSidebarTabs, rightSidebar);
+  const layout = createElement('div', 'ie-layout');
+  layout.append(workspace, sidebarTabs, ...panels);
 
   // Footer
   const footer = createElement('footer', 'ie-footer');
@@ -703,4 +745,24 @@ export function buildFilterControls(
   }
 
   container.replaceChildren(fragment);
+}
+
+export function selectImageStudioPanel(root: HTMLElement, panelKey: string): string | null {
+  const selectedTab = Array.from(root.querySelectorAll<HTMLButtonElement>('.ie-sidebar-tabs [role="tab"]'))
+    .find((tab) => tab.dataset.panel === panelKey);
+  if (!selectedTab) return null;
+
+  root.querySelectorAll<HTMLButtonElement>('.ie-sidebar-tabs [role="tab"]').forEach((tab) => {
+    const selected = tab === selectedTab;
+    tab.classList.toggle('active', selected);
+    tab.setAttribute('aria-selected', String(selected));
+    tab.tabIndex = selected ? 0 : -1;
+  });
+  root.querySelectorAll<HTMLElement>('.ie-tab-panel[role="tabpanel"]').forEach((panel) => {
+    const selected = panel.id === selectedTab.getAttribute('aria-controls');
+    panel.classList.toggle('is-active', selected);
+    panel.hidden = !selected;
+  });
+
+  return selectedTab.textContent?.trim() ?? null;
 }

@@ -1,5 +1,6 @@
 import { createRouter, type RouteDefinition } from './router';
 import { hasPendingMediaUpload, setPendingMediaUpload } from '../pages/upload-handoff';
+import { hasRememberedActiveProject } from '../pages/image-studio/active-project';
 
 interface PageRouteDefinition extends Omit<RouteDefinition, 'handler'> {
   handler: () => Promise<HTMLElement> | HTMLElement;
@@ -66,7 +67,7 @@ export function setupRouter(mountId = 'app') {
   registerPageRoute({
     path: '/images',
     handler: async () => {
-      if (hasPendingMediaUpload('/images')) {
+      if (hasPendingMediaUpload('/images') || hasRememberedActiveProject()) {
         const { createImageEditorPage } = await import('../pages/ImageStudio');
         return createImageEditorPage();
       }

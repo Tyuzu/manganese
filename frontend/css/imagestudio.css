@@ -380,6 +380,106 @@
   overflow: hidden;
 }
 
+/* Tabbed tool inspector, shared by desktop and mobile layouts. */
+.ie-layout:has(.ie-sidebar-tabs) {
+  grid-template-columns: minmax(0, 1fr) minmax(280px, 320px);
+  grid-template-rows: minmax(0, 1fr) auto;
+}
+
+.ie-layout:has(.ie-sidebar-tabs) .ie-workspace {
+  grid-column: 1;
+  grid-row: 1 / span 2;
+  min-width: 0;
+}
+
+.ie-sidebar-tabs {
+  display: flex;
+  grid-column: 2;
+  grid-row: 1;
+  align-items: stretch;
+  gap: 4px;
+  min-width: 0;
+  min-height: 46px;
+  padding: 6px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  background: var(--color-bg-secondary);
+  border-bottom: 1px solid var(--color-border);
+  scrollbar-width: thin;
+}
+
+.ie-layout:has(.ie-sidebar-tabs) .ie-sidebar-tabs {
+  display: flex;
+}
+
+.ie-sidebar-tabs .ie-button {
+  flex: 1 0 auto;
+  min-width: 0;
+  min-height: 34px;
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-muted);
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+  white-space: nowrap;
+  touch-action: manipulation;
+}
+
+.ie-sidebar-tabs .ie-button:hover:not(.active) {
+  background: var(--color-card-hover);
+  border-color: var(--color-border-light);
+  color: var(--color-fg);
+}
+
+.ie-sidebar-tabs .ie-button.active {
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+  color: var(--color-primary-fg);
+}
+
+.ie-sidebar.ie-tab-panel {
+  display: none;
+  grid-column: 2;
+  grid-row: 2;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  background: var(--color-bg-secondary);
+}
+
+.ie-sidebar.ie-tab-panel[hidden] {
+  display: none;
+}
+
+.ie-sidebar.ie-tab-panel.is-active:not([hidden]) {
+  display: flex;
+}
+
+.ie-layout:has(.ie-sidebar-tabs) .ie-tab-panel > .ie-section {
+  flex: 0 0 auto;
+}
+
+.ie-tab-panel[data-panel="export"] [data-role="saved-projects"] {
+  width: 100%;
+  max-width: 100%;
+}
+
+.ie-tab-panel[data-panel="export"] .ie-button-row {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.ie-tab-panel[data-panel="export"] [data-action="export"] {
+  width: 100%;
+}
+
+.ie-sidebar-tabs .ie-button:focus-visible,
+.ie-tab-panel:focus-visible {
+  outline: 2px solid var(--color-input-focus);
+  outline-offset: -2px;
+}
+
 /* Sidebars */
 .ie-sidebar {
   display: flex;
@@ -1016,6 +1116,54 @@
   .ie-footer-status {
     max-width: 140px;
   }
+
+  .ie-layout:has(.ie-sidebar-tabs) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(200px, 48dvh) 48px minmax(0, 31dvh);
+    overflow: hidden;
+  }
+
+  .ie-layout:has(.ie-sidebar-tabs) .ie-workspace {
+    grid-column: 1;
+    grid-row: 1;
+    order: initial;
+    position: relative;
+    height: auto;
+    min-height: 200px;
+    flex: none;
+  }
+
+  .ie-layout:has(.ie-sidebar-tabs) .ie-sidebar-tabs {
+    grid-column: 1;
+    grid-row: 2;
+    display: flex;
+    min-height: 48px;
+    height: 48px;
+    padding: 6px;
+    border-top: 1px solid var(--color-border);
+    overflow: hidden;
+  }
+
+  .ie-layout:has(.ie-sidebar-tabs) .ie-sidebar-tabs .ie-button {
+    flex: 1 1 0;
+    width: auto;
+    min-width: 0;
+    height: 34px;
+    padding-inline: 3px;
+    font-size: clamp(10px, 2.8vw, 12px);
+    letter-spacing: -0.02em;
+    white-space: nowrap;
+  }
+
+  .ie-layout:has(.ie-sidebar-tabs) .ie-tab-panel {
+    grid-column: 1;
+    grid-row: 3;
+    width: 100%;
+    max-height: 31dvh;
+    overflow-x: hidden;
+    overflow-y: auto;
+  }
 }
 
 @media (max-width: 480px) {
@@ -1123,6 +1271,14 @@
 .image-studio.is-empty .ie-tabs,
 .image-studio.is-empty .ie-footer,
 .image-studio.is-empty .ie-sidebar {
+  display: none;
+}
+
+.image-studio.is-empty .ie-layout:has(.ie-sidebar-tabs) {
+  display: block;
+}
+
+.image-studio.is-empty .ie-sidebar-tabs {
   display: none;
 }
 
@@ -1429,5 +1585,13 @@
 
   .ie-workspace {
     height: 44dvh;
+  }
+
+  .ie-layout:has(.ie-sidebar-tabs) {
+    grid-template-rows: minmax(200px, 44dvh) 48px minmax(0, 31dvh);
+  }
+
+  .ie-layout:has(.ie-sidebar-tabs) .ie-workspace {
+    height: auto;
   }
 }

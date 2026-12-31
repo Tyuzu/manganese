@@ -24,7 +24,7 @@ import {
   stateFromDocument,
 } from './image-studio/renderer';
 import { ProjectDatabase } from './image-studio/storage';
-import { buildFilterControls, buildImageStudioShell } from './image-studio/dom';
+import { buildFilterControls, buildImageStudioShell, selectImageStudioPanel } from './image-studio/dom';
 import {
   createDocumentFromBlob,
   getPreviewDimensions,
@@ -50,6 +50,7 @@ import {
   applyCanvasTransform as applyCanvasTransformExternal,
 } from './image-studio/presentation';
 import { mergeAdjustmentFilters as mergedAdjustmentFilters } from './image-studio/adjustments';
+import { getRememberedActiveProject, rememberActiveProject } from './image-studio/active-project';
 
 export function createImageEditorPage(): HTMLDivElement {
   const pendingUpload = consumePendingMediaUpload('/images');
@@ -741,7 +742,7 @@ export function createImageEditorPage(): HTMLDivElement {
     }, delay);
   }
 
-  async function saveDocument(doc: EditorDocument): Promise<void> {
+  async function saveDocument(doc: EditorDocument): Promise<boolean> {
     try {
       let maskBlob: Blob | null = null;
 
@@ -775,12 +776,14 @@ export function createImageEditorPage(): HTMLDivElement {
 
       setStatus("Saved locally");
       refreshSavedProjects();
+      return true;
     } catch (error) {
       setStatus(
         error instanceof Error
           ? "Autosave failed: " + error.message
           : "Autosave failed"
       );
+      return false;
     }
   }
 
@@ -829,13 +832,17 @@ export function createImageEditorPage(): HTMLDivElement {
   async function registerDocument(doc: EditorDocument): Promise<void> {
     documents.set(doc.id, doc);
 
+    // Save the original image and its initial edit state before presenting it
+    // as the active project, so a quick reload can restore it from IndexedDB.
+    const saved = await saveDocument(doc);
+    if (saved) rememberActiveProject(doc.id);
+
     if (renderer.available) {
       const workerBitmap = await createImageBitmap(doc.bitmap);
       renderer.load(doc.id, workerBitmap);
     }
 
     activeId = doc.id;
-    rememberActiveProject(doc.id);
 
     renderTabs();
     updateControls();
@@ -843,8 +850,6 @@ export function createImageEditorPage(): HTMLDivElement {
       scheduleRender(0);
       void renderPreview();
     });
-    scheduleAutosave();
-
     try {
       const tags = ExifReader.load(await doc.source.arrayBuffer(), { expanded: true });
       const count = Object.values(tags).reduce((sum, group) => sum + (typeof group === 'object' && group ? Object.keys(group).length : 0), 0);
@@ -1494,7 +1499,7 @@ export function createImageEditorPage(): HTMLDivElement {
     updateControls();
   }
 
-  function handleAction(action: string): void {
+  function handleAction(action: string, actionButton?: HTMLButtonElement): void {
     const doc = activeDocument();
 
     switch (action) {
@@ -1946,6 +1951,14 @@ export function createImageEditorPage(): HTMLDivElement {
         return;
       }
 
+      case "select-sidebar-panel": {
+        const selectedPanel = actionButton?.dataset.panel;
+        if (!selectedPanel) return;
+        const selectedLabel = selectImageStudioPanel(root, selectedPanel);
+        if (selectedLabel) setStatus(`${selectedLabel} tools selected`);
+        return;
+      }
+
       case "mobile-sidebar-tab-left":
       case "mobile-sidebar-tab-right": {
         const side = action === "mobile-sidebar-tab-left" ? "left" : "right";
@@ -1987,7 +2000,7 @@ export function createImageEditorPage(): HTMLDivElement {
       return;
     }
 
-    handleAction(button.dataset.action || "");
+    handleAction(button.dataset.action || "", button);
   });
 
   filterControls.addEventListener("input", (event) => {
@@ -2287,23 +2300,5 @@ export function createImageEditorPage(): HTMLDivElement {
   return root;
 }
 
-const ACTIVE_PROJECT_KEY = 'picslate:image-studio.active-project';
-
-function rememberActiveProject(id: string | null): void {
-  try {
-    if (id) localStorage.setItem(ACTIVE_PROJECT_KEY, id);
-    else localStorage.removeItem(ACTIVE_PROJECT_KEY);
-  } catch {
-    // Persistence is optional if storage is unavailable.
-  }
-}
-
-function getRememberedActiveProject(): string | null {
-  try {
-    return localStorage.getItem(ACTIVE_PROJECT_KEY);
-  } catch {
-    return null;
-  }
-}
 
 export default createImageEditorPage
