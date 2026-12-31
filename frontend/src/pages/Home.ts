@@ -79,12 +79,14 @@ function handleFileSelection(
 function createQuickUploadBox(): HTMLElement {
   const statusEl = p(
     { className: 'home-upload-status', 'aria-live': 'polite' },
-    'Images -> Image Studio • Videos -> Video Editor • PDFs -> PDF Workspace'
+    'Images → Image Studio · Videos → Video Editor · PDFs → PDF Workspace'
   );
 
   const fileInput = document.createElement('input');
   fileInput.type = 'file';
   fileInput.className = 'sr-only';
+  fileInput.setAttribute('aria-hidden', 'true');
+  fileInput.tabIndex = -1;
   fileInput.accept =
     'image/*,video/*,application/pdf,.png,.jpg,.jpeg,.webp,.gif,.mp4,.webm,.mov,.m4v,.pdf';
   fileInput.addEventListener('change', () => {
@@ -105,18 +107,9 @@ function createQuickUploadBox(): HTMLElement {
   const dropZone = div(
     {
       className: 'home-upload-dropzone',
-      tabIndex: 0,
-      role: 'button',
-      'aria-label': 'Upload an image, video, or PDF file to open the matching editor',
       events: {
         click: (event: PointerEvent) => {
           if (event.target !== browseBtn) {
-            fileInput.click();
-          }
-        },
-        keydown: (event: KeyboardEvent) => {
-          if (event.key === 'Enter' || event.key === ' ') {
-            event.preventDefault();
             fileInput.click();
           }
         },
@@ -133,9 +126,11 @@ function createQuickUploadBox(): HTMLElement {
           handleFileSelection(event.dataTransfer?.files?.[0], statusEl, fileInput);
         },
       },
+      role: 'group',
+      'aria-label': 'Upload an image, video, or PDF file',
     },
-    p({ className: 'home-upload-title' }, 'Drop a file here or choose one to start editing'),
-    p({ className: 'home-upload-hint' }, 'Supports common image, video, and PDF files'),
+    p({ className: 'home-upload-title' }, 'Drop a file here to get started'),
+    p({ className: 'home-upload-hint' }, 'Images, videos, and PDFs are supported'),
     browseBtn,
     fileInput,
     statusEl
@@ -147,10 +142,10 @@ function createQuickUploadBox(): HTMLElement {
 export function createHomePage(): HTMLElement {
   const headerSection = div(
     { className: 'fluent-header-section' },
-    h1({ className: 'fluent-title' }, 'Online Image, Video & PDF Studio'),
+    h1({ className: 'fluent-title' }, 'Your creative workspace'),
     p(
       { className: 'fluent-subtitle' },
-      'Edit photos, trim videos, clean up scans, and manage PDFs in one browser workspace. Upload a file below to jump straight into the right tool.'
+      'Edit images, videos, scans, and PDFs—all in your browser. Upload a file or choose a tool to begin.'
     )
   );
 

@@ -279,6 +279,62 @@ body {
   margin: 0;
 }
 
+.footer-theme-controls {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+}
+
+.footer-theme-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--color-muted);
+  font-size: var(--font-size-xs);
+  white-space: nowrap;
+}
+
+.footer-theme-select {
+  min-height: 30px;
+  max-width: 150px;
+  padding: 0 24px 0 8px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-input-bg);
+  color: var(--color-fg);
+  font: inherit;
+  cursor: pointer;
+}
+
+.footer-theme-select:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+@media (max-width: 600px) {
+  .app-footer {
+    justify-content: center;
+    padding: 10px 12px;
+  }
+
+  .footer-theme-controls {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .footer-theme-control {
+    flex: 1 1 140px;
+    justify-content: space-between;
+  }
+
+  .footer-theme-select {
+    flex: 1;
+    max-width: none;
+  }
+}
+
 /* Toast Container */
 .fluent-toast-container.is-top-right {
   position: fixed;

@@ -354,3 +354,153 @@
   white-space: nowrap;
   border: 0;
 }
+
+/* Dashboard refinements */
+.home-page-root {
+  width: 100%;
+  min-width: 0;
+}
+
+.home-page-root .fluent-header-section {
+  margin-bottom: 0;
+}
+
+.home-upload-dropzone {
+  min-width: 0;
+}
+
+.home-upload-dropzone:focus-within {
+  outline: 2px solid var(--home-accent);
+  outline-offset: 3px;
+}
+
+.home-upload-status:empty {
+  display: none;
+}
+
+.home-upload-status {
+  overflow-wrap: anywhere;
+}
+
+.home-page-root .fluent-feature-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.home-page-root .fluent-feature-action {
+  margin-top: auto;
+}
+
+@media (max-width: 640px) {
+  .home-page-root {
+    gap: 18px;
+    padding: 16px 14px 20px;
+    border-radius: var(--home-radius-md);
+  }
+
+  .home-page-root .fluent-header-section {
+    gap: 6px;
+    padding-bottom: 0;
+  }
+
+  .home-page-root .fluent-title {
+    max-width: 18ch;
+    font-size: clamp(1.7rem, 7vw, 2.4rem);
+    line-height: 1.08;
+    letter-spacing: -0.04em;
+  }
+
+  .home-page-root .fluent-subtitle {
+    max-width: 42ch;
+    font-size: 0.9rem;
+    line-height: 1.5;
+  }
+
+  .home-upload-dropzone {
+    min-height: 0;
+    gap: 5px;
+    padding: 16px 14px;
+    border-radius: var(--home-radius-md);
+  }
+
+  .home-upload-dropzone::before {
+    width: 38px;
+    height: 38px;
+    margin-bottom: 2px;
+  }
+
+  .home-upload-title {
+    max-width: 28ch;
+    font-size: 1rem;
+    line-height: 1.35;
+  }
+
+  .home-upload-hint {
+    margin-bottom: 0;
+    font-size: 0.8rem;
+  }
+
+  .home-upload-btn {
+    width: min(100%, 16rem);
+    min-height: 44px;
+    margin-top: 6px;
+  }
+
+  .home-upload-status {
+    min-height: 0;
+    margin-top: 4px;
+    line-height: 1.4;
+  }
+
+  .home-page-root .fluent-feature-section {
+    gap: 10px;
+  }
+
+  .home-page-root .fluent-feature-grid {
+    gap: 10px;
+  }
+
+  .home-page-root .fluent-feature-card {
+    gap: 0;
+    padding: 16px;
+    border-radius: var(--home-radius-md);
+  }
+
+  .home-page-root .fluent-feature-title {
+    font-size: 1rem;
+  }
+
+  .home-page-root .fluent-feature-desc {
+    max-width: 48ch;
+    margin-bottom: 12px;
+    font-size: 0.875rem;
+  }
+
+  .home-page-root .fluent-feature-action {
+    min-height: 44px;
+  }
+
+  .home-seo-copy {
+    padding-top: 14px;
+  }
+}
+
+@media (max-height: 720px) and (max-width: 640px) {
+  .home-page-root {
+    gap: 14px;
+    padding-top: 12px;
+  }
+
+  .home-page-root .fluent-title {
+    font-size: clamp(1.6rem, 6.5vw, 2rem);
+  }
+
+  .home-page-root .fluent-subtitle {
+    font-size: 0.86rem;
+  }
+
+  .home-upload-dropzone {
+    padding: 12px;
+  }
+}

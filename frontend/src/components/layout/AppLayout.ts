@@ -5,9 +5,61 @@ import '../../../css/header.css';
 import '../../../css/nav.css';
 
 import { div, main, footer, p } from '../ui/dom';
-import { appStore } from '../../state/appState';
-import { createNavElement } from './NavBar';
-import { createAppHeader, createHeaderActions } from './header';
+import { appStore, authActions } from '../../state/appState';
+import { APP_THEMES, EDITOR_THEMES, type AppTheme, type EditorThemeName } from '../../config/config';
+import { updateNavActiveState } from './NavBar';
+import { createAppHeader } from './header';
+
+const formatThemeName = (theme: string): string => theme
+  .split('-')
+  .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+  .join(' ');
+
+function createFooterThemeControls(): { element: HTMLElement; destroy: () => void } {
+  const controls = div({ className: 'footer-theme-controls', 'aria-label': 'Appearance settings' });
+  const appThemeLabel = document.createElement('label');
+  appThemeLabel.className = 'footer-theme-control';
+  appThemeLabel.append(document.createTextNode('Appearance'));
+
+  const appThemeSelect = document.createElement('select');
+  appThemeSelect.className = 'footer-theme-select';
+  appThemeSelect.setAttribute('aria-label', 'Application theme');
+  APP_THEMES.forEach((theme) => {
+    const option = document.createElement('option');
+    option.value = theme;
+    option.textContent = formatThemeName(theme);
+    appThemeSelect.append(option);
+  });
+  appThemeSelect.addEventListener('change', () => authActions.setTheme(appThemeSelect.value as AppTheme));
+  appThemeLabel.append(appThemeSelect);
+
+  const editorThemeLabel = document.createElement('label');
+  editorThemeLabel.className = 'footer-theme-control';
+  editorThemeLabel.append(document.createTextNode('Editor'));
+
+  const editorThemeSelect = document.createElement('select');
+  editorThemeSelect.className = 'footer-theme-select';
+  editorThemeSelect.setAttribute('aria-label', 'Editor theme');
+  EDITOR_THEMES.forEach((theme) => {
+    const option = document.createElement('option');
+    option.value = theme;
+    option.textContent = formatThemeName(theme);
+    editorThemeSelect.append(option);
+  });
+  editorThemeSelect.addEventListener('change', () => authActions.setEditorTheme(editorThemeSelect.value as EditorThemeName));
+  editorThemeLabel.append(editorThemeSelect);
+
+  controls.append(appThemeLabel, editorThemeLabel);
+
+  const sync = (state = appStore.getState()) => {
+    appThemeSelect.value = state.theme;
+    editorThemeSelect.value = state.editorTheme;
+  };
+  sync();
+  const unsubscribe = appStore.subscribe(sync);
+
+  return { element: controls, destroy: unsubscribe };
+}
 
 export function renderLayout(): HTMLElement {
   const container = div({ className: 'app-shell' });
@@ -58,34 +110,25 @@ export function renderLayout(): HTMLElement {
     mobileEditorTitlePlaceholder = null;
   };
 
+  const themeControls = createFooterThemeControls();
   const footerEl = footer(
     { className: 'app-footer' },
-    p({}, 'PicSlate © 2026')
+    p({}, 'PicSlate © 2026'),
+    themeControls.element
   );
 
   contentPane.append(headerEl, mainEl, footerEl);
   container.append(contentPane);
 
-  const unsubscribe = appStore.subscribe(() => {
-    const nextHeaderActions = createHeaderActions();
-    const currentHeader = headerEl.querySelector('.header-meta');
-    if (currentHeader) {
-      currentHeader.replaceWith(nextHeaderActions.element);
-    }
-
-    const navShell = headerEl.querySelector('.nav-shell');
-    if (navShell) {
-      navShell.replaceChildren(createNavElement());
-    }
-    syncMobileEditorTitleRow();
-  });
+  const headerCleanup = (headerEl as HTMLElement & { cleanup?: () => void }).cleanup;
 
   const onResize = () => syncMobileEditorTitleRow();
   const onFullscreenChange = () => syncMobileEditorTitleRow();
   window.addEventListener('resize', onResize);
   document.addEventListener('fullscreenchange', onFullscreenChange);
   (container as any).__unsubscribe = () => {
-    unsubscribe();
+    themeControls.destroy();
+    headerCleanup?.();
     window.removeEventListener('resize', onResize);
     document.removeEventListener('fullscreenchange', onFullscreenChange);
     restoreMobileEditorTitleRow();
@@ -106,6 +149,7 @@ export function renderPageIntoLayout(container: HTMLElement, contentElement: HTM
 
   (container as any).__restoreMobileEditorTitleRow?.();
   pageHost.replaceChildren(contentElement);
+  updateNavActiveState(window.location.pathname);
   const nav = container.querySelector('.nav-bar');
   nav?.classList.toggle('is-image-studio', window.location.pathname.replace(/\/$/, '') === '/images');
   (container as any).__syncMobileEditorTitleRow?.();

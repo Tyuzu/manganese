@@ -421,11 +421,11 @@
 
 /* Compact the upload-first header without changing editor title placement. */
 @media (max-width: 760px) {
-    .app-shell:has(.image-upload-page) .nav-bar {
+    .app-shell:has(.image-upload-page, .home-page-root) .nav-bar {
         border: 0;
     }
 
-    .app-shell:has(.image-upload-page) .nav-mobile-header {
+    .app-shell:has(.image-upload-page, .home-page-root) .nav-mobile-header {
         position: absolute;
         top: -41px;
         right: 150px;
@@ -436,15 +436,15 @@
         z-index: 1;
     }
 
-    .app-shell:has(.image-upload-page) .nav-mobile-brand {
+    .app-shell:has(.image-upload-page, .home-page-root) .nav-mobile-brand {
         display: none;
     }
 
-    .app-shell:has(.image-upload-page) .nav-bar.is-image-studio .nav-mobile-brand {
+    .app-shell:has(.image-upload-page, .home-page-root) .nav-bar.is-image-studio .nav-mobile-brand {
         display: none;
     }
 
-    .app-shell:has(.image-upload-page) .nav-toggle {
+    .app-shell:has(.image-upload-page, .home-page-root) .nav-toggle {
         width: 36px;
         min-height: 34px;
         height: 34px;
@@ -453,34 +453,34 @@
         gap: 0;
     }
 
-    .app-shell:has(.image-upload-page) .nav-toggle-label {
+    .app-shell:has(.image-upload-page, .home-page-root) .nav-toggle-label {
         display: none;
     }
 }
 
 @media (max-width: 420px) {
-    .app-shell:has(.image-upload-page) .nav-mobile-header {
+    .app-shell:has(.image-upload-page, .home-page-root) .nav-mobile-header {
         right: 150px;
     }
 }
 
 @media (max-width: 360px) {
-    .app-shell:has(.image-upload-page) .nav-mobile-header {
+    .app-shell:has(.image-upload-page, .home-page-root) .nav-mobile-header {
         right: 64px;
     }
 
-    .app-shell:has(.image-upload-page) .header-theme-select {
+    .app-shell:has(.image-upload-page, .home-page-root) .header-theme-select {
         max-width: 76px;
         padding-left: 6px;
     }
 }
 
 @media (max-width: 340px) {
-    .app-shell:has(.image-upload-page) .nav-mobile-header {
+    .app-shell:has(.image-upload-page, .home-page-root) .nav-mobile-header {
         right: 114px;
     }
 
-    .app-shell:has(.image-upload-page) .header-theme-select-wrap {
+    .app-shell:has(.image-upload-page, .home-page-root) .header-theme-select-wrap {
         display: none;
     }
 }

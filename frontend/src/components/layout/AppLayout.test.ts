@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { renderLayout, renderPageIntoLayout } from './AppLayout';
+import { appStore, authActions } from '../../state/appState';
 
 describe('mobile editor title row fullscreen behavior', () => {
   afterEach(() => {
@@ -33,5 +34,27 @@ describe('mobile editor title row fullscreen behavior', () => {
     expect(mobileHeader.contains(titleRow)).toBe(true);
 
     (shell as any).__unsubscribe();
+  });
+});
+
+describe('footer theme controls', () => {
+  it('reflects and persists the selected application theme', () => {
+    document.body.innerHTML = '<div id="app"></div>';
+    authActions.setTheme('dark');
+    const shell = renderLayout();
+    document.getElementById('app')!.append(shell);
+
+    const themeSelect = shell.querySelector<HTMLSelectElement>('[aria-label="Application theme"]')!;
+    expect(themeSelect.value).toBe('dark');
+
+    themeSelect.value = 'nord';
+    themeSelect.dispatchEvent(new Event('change', { bubbles: true }));
+
+    expect(appStore.getState().theme).toBe('nord');
+    expect(JSON.parse(localStorage.getItem('my_spa_app_state') || '{}').state.theme).toBe('nord');
+    expect(themeSelect.value).toBe('nord');
+
+    (shell as any).__unsubscribe();
+    authActions.setTheme('dark');
   });
 });
