@@ -10,6 +10,10 @@ export function setPendingMediaUpload(upload: PendingMediaUpload): void {
   pendingMediaUpload = upload;
 }
 
+export function hasPendingMediaUpload(route: string): boolean {
+  return pendingMediaUpload?.route === route;
+}
+
 export function consumePendingMediaUpload(route: string): PendingMediaUpload | null {
   const pending = pendingMediaUpload;
   pendingMediaUpload = null;

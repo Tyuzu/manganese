@@ -1,3 +1,9 @@
+import '../../../css/themes.css';
+import '../../../css/layout.css';
+import '../../../css/tablist.css';
+import '../../../css/header.css';
+import '../../../css/nav.css';
+
 import { div, main, footer, p } from '../ui/dom';
 import { appStore } from '../../state/appState';
 import { createNavElement } from './NavBar';

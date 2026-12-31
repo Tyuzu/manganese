@@ -1,7 +1,7 @@
 import '../../css/home.css';
 import { cn, div, h1, h2, p, button, uiClasses } from '../components/ui/dom';
 import { createFeatureGrid } from './shared';
-import { router } from '../main';
+import { navigateTo } from '../routes/router';
 import { setPendingMediaUpload } from './upload-handoff';
 
 interface DashboardFeature {
@@ -73,7 +73,7 @@ function handleFileSelection(
 
   statusEl.textContent = `Opening "${file.name}" in ${targetRoute}...`;
   inputEl.value = '';
-  router.navigate(targetRoute);
+  navigateTo(targetRoute);
 }
 
 function createQuickUploadBox(): HTMLElement {
@@ -162,7 +162,7 @@ export function createHomePage(): HTMLElement {
   const featureSection = div(
     { className: 'fluent-feature-section' },
     h2({ className: 'fluent-section-title' }, 'Tools & Editors'),
-    createFeatureGrid(DASHBOARD_FEATURES, (route) => router.navigate(route), 'fluent-feature-grid')
+    createFeatureGrid(DASHBOARD_FEATURES, navigateTo, 'fluent-feature-grid')
   );
 
   const seoSection = div(

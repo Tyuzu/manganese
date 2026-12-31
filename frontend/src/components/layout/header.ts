@@ -8,7 +8,7 @@ import {
 } from "../ui/dom";
 
 import { appStore, authActions } from "../../state/appState";
-import { router } from "../../main";
+import { navigateTo } from "../../routes/router";
 import {
   APP_THEMES,
   EDITOR_THEMES,
@@ -112,7 +112,7 @@ export function createHeaderActions(): {
 
       if (!isAuthenticated) {
         authActions.guest();
-        router.navigate("/login");
+        navigateTo("/login");
         return;
       }
 
@@ -127,7 +127,7 @@ export function createHeaderActions(): {
         isLoggingOut = false;
         authButton.removeAttribute("disabled");
         authActions.logout();
-        router.navigate("/login");
+        navigateTo("/login");
       }
     },
   });

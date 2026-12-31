@@ -10,6 +10,10 @@ export interface RouteDefinition {
   roles?: string[];
 }
 
+export function navigateTo(path: string): void {
+  window.dispatchEvent(new CustomEvent('app:navigate', { detail: { path } }));
+}
+
 interface RouteRecord extends RouteDefinition {
   pattern: RegExp;
   paramNames: string[];
@@ -22,6 +26,10 @@ export function createRouter(mountId = 'app') {
   let loadingOverlay: HTMLElement | null = null;
 
   const popstateHandler = () => { void handleRoute(); };
+  const appNavigateHandler = (event: Event) => {
+    const path = (event as CustomEvent<{ path?: unknown }>).detail?.path;
+    if (typeof path === 'string') navigate(path);
+  };
   const documentClickHandler = (e: MouseEvent) => {
     const target = (e.target as HTMLElement).closest('a[data-link]');
     if (target) {
@@ -32,6 +40,7 @@ export function createRouter(mountId = 'app') {
   };
 
   window.addEventListener('popstate', popstateHandler);
+  window.addEventListener('app:navigate', appNavigateHandler);
   document.addEventListener('click', documentClickHandler);
 
   const getMount = () => document.getElementById(mountId);
@@ -135,6 +144,7 @@ export function createRouter(mountId = 'app') {
     destroyed = true;
     navigationVersion++;
     window.removeEventListener('popstate', popstateHandler);
+    window.removeEventListener('app:navigate', appNavigateHandler);
     document.removeEventListener('click', documentClickHandler);
   }
 

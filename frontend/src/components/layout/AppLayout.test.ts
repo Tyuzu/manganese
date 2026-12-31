@@ -7,6 +7,7 @@ describe('mobile editor title row fullscreen behavior', () => {
   });
 
   it('keeps the title row inside the fullscreen editor and restores it on exit', () => {
+    document.body.innerHTML = '<div id="app"></div>';
     vi.stubGlobal('matchMedia', vi.fn(() => ({ matches: true })));
     Object.defineProperty(document, 'fullscreenElement', { configurable: true, value: null });
 

@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
   consumePendingMediaUpload,
+  hasPendingMediaUpload,
   setPendingMediaUpload,
 } from './upload-handoff';
 
@@ -18,7 +19,9 @@ describe('pending media upload handoff', () => {
 
     setPendingMediaUpload(upload);
 
+    expect(hasPendingMediaUpload('/images')).toBe(true);
     expect(consumePendingMediaUpload('/images')).toBe(upload);
+    expect(hasPendingMediaUpload('/images')).toBe(false);
     expect(consumePendingMediaUpload('/images')).toBeNull();
   });
 
