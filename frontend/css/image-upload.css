@@ -1,35 +1,45 @@
 .image-upload-page {
+  --upload-bg: var(--color-space, #f6f8fc);
+  --upload-surface: var(--color-surface, #fff);
+  --upload-fg: var(--color-fg, #172033);
+  --upload-drop-fg: var(--color-fg, #25324b);
+  --upload-muted: var(--color-muted, #64748b);
+  --upload-border: var(--color-border, #dce3ef);
+  --upload-drop-bg: var(--color-bg-secondary, #f8faff);
+  --upload-drop-hover: var(--color-bg-tertiary, #f1f4ff);
+  --upload-accent: var(--color-primary, #5368df);
+  --upload-accent-hover: var(--color-primary-hover, #4055cb);
   position: relative;
   flex: 1;
   display: grid;
   place-items: center;
   box-sizing: border-box;
   overflow: auto;
-  min-height: min(70vh, 48rem);
+  min-height: min(58vh, 42rem);
   width: 100%;
   padding: clamp(1.25rem, 5vw, 4rem);
-  color: #172033;
+  color: var(--upload-fg);
   background:
-    radial-gradient(ellipse at 15% 10%, rgba(119, 160, 255, 0.18), transparent 38%),
-    radial-gradient(ellipse at 90% 90%, rgba(110, 231, 183, 0.16), transparent 35%),
-    #f6f8fc;
-  font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    radial-gradient(ellipse at 15% 10%, color-mix(in srgb, var(--upload-accent) 12%, transparent), transparent 38%),
+    radial-gradient(ellipse at 90% 90%, color-mix(in srgb, var(--color-success, #20a65a) 10%, transparent), transparent 35%),
+    var(--upload-bg);
+  font-family: var(--font-base, Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
 }
 
 .image-upload-card {
   width: min(100%, 34rem);
   box-sizing: border-box;
-  padding: clamp(1.5rem, 6vw, 3.25rem);
-  border: 1px solid rgba(148, 163, 184, 0.24);
+  padding: clamp(1.5rem, 5vw, 2.75rem);
+  border: 1px solid var(--upload-border);
   border-radius: 1.5rem;
-  background: rgba(255, 255, 255, 0.94);
-  box-shadow: 0 24px 80px rgba(34, 52, 86, 0.12);
+  background: var(--upload-surface);
+  box-shadow: var(--shadow-elev-2, 0 24px 80px rgba(34, 52, 86, 0.12));
   text-align: center;
 }
 
 .image-upload-brand {
-  margin: 0 0 1.75rem;
-  color: #5368df;
+  margin: 0 0 1.25rem;
+  color: var(--upload-accent);
   font-size: 0.78rem;
   font-weight: 800;
   letter-spacing: 0.2em;
@@ -37,7 +47,7 @@
 
 .image-upload-card h1 {
   margin: 0;
-  color: #172033;
+  color: var(--upload-fg);
   font-size: clamp(1.8rem, 6vw, 2.5rem);
   letter-spacing: -0.045em;
   line-height: 1.1;
@@ -45,8 +55,8 @@
 
 .image-upload-description {
   max-width: 27rem;
-  margin: 0.9rem auto 1.75rem;
-  color: #64748b;
+  margin: 0.75rem auto 1.25rem;
+  color: var(--upload-muted);
   font-size: 1rem;
   line-height: 1.6;
 }
@@ -60,11 +70,11 @@
   flex-direction: column;
   align-items: center;
   gap: 0.65rem;
-  padding: 2rem 1rem;
-  border: 1.5px dashed #b8c5dd;
+  padding: 1.5rem 1rem;
+  border: 1.5px dashed var(--upload-border);
   border-radius: 1.1rem;
-  background: #f8faff;
-  color: #25324b;
+  background: var(--upload-drop-bg);
+  color: var(--upload-drop-fg);
   cursor: pointer;
   transition: border-color 150ms ease, background 150ms ease, transform 150ms ease;
 }
@@ -72,8 +82,8 @@
 .image-upload-dropzone:hover,
 .image-upload-dropzone:focus-visible,
 .image-upload-dropzone.is-dragging {
-  border-color: #5368df;
-  background: #f1f4ff;
+  border-color: var(--upload-accent);
+  background: var(--upload-drop-hover);
   outline: none;
 }
 
@@ -87,8 +97,8 @@
   height: 3rem;
   place-items: center;
   border-radius: 1rem;
-  background: #e9edff;
-  color: #5368df;
+  background: color-mix(in srgb, var(--upload-accent) 12%, var(--upload-surface));
+  color: var(--upload-accent);
   font-size: 1.8rem;
   font-weight: 600;
 }
@@ -99,12 +109,12 @@
 }
 
 .image-upload-dropzone > span:not(.image-upload-icon):not(.image-upload-cta) {
-  color: #75829a;
+  color: var(--upload-muted);
   font-size: 0.88rem;
 }
 
 .image-upload-dropzone > .image-upload-cta {
-  color: #fff;
+  color: var(--color-primary-fg, #fff);
 }
 
 .image-upload-cta,
@@ -114,8 +124,8 @@
   padding: 0.75rem 1.2rem;
   border: 0;
   border-radius: 0.75rem;
-  background: #5368df;
-  color: white;
+  background: var(--upload-accent);
+  color: var(--color-primary-fg, #fff);
   font-family: inherit;
   font-size: 0.92rem;
   font-weight: 700;
@@ -128,12 +138,20 @@
   opacity: 0.7;
 }
 
+.image-upload-cta:focus-visible,
+.image-upload-button:focus-visible,
+.media-entry-cancel:focus-visible {
+  outline: 3px solid var(--upload-accent);
+  outline-offset: 3px;
+}
+
 .media-entry-secondary {
-  background: #27344e;
+  background: var(--color-fg, #27344e);
+  color: var(--color-surface, #fff);
 }
 
 .media-entry-secondary:hover:not(:disabled) {
-  background: #172033;
+  background: var(--color-fg, #172033);
 }
 
 .media-entry-camera {
@@ -175,15 +193,15 @@
   border: 0;
   border-radius: 0.7rem;
   background: transparent;
-  color: #64748b;
+  color: var(--upload-muted);
   font: inherit;
   font-size: 0.9rem;
   cursor: pointer;
 }
 
 .media-entry-cancel:hover {
-  color: #172033;
-  background: #eef2f8;
+  color: var(--upload-fg);
+  background: var(--upload-drop-hover);
 }
 
 .image-upload-button.is-recording {
@@ -196,7 +214,7 @@
 
 .image-upload-dropzone:hover .image-upload-cta,
 .image-upload-dropzone:focus-visible .image-upload-cta {
-  background: #4055cb;
+  background: var(--upload-accent-hover);
   transform: translateY(-1px);
 }
 
@@ -208,7 +226,7 @@
 .image-upload-status {
   min-height: 1.25rem;
   margin: 1rem 0 0;
-  color: #5368df;
+  color: var(--upload-accent);
   font-size: 0.88rem;
 }
 
@@ -217,5 +235,97 @@
   .image-upload-cta,
   .image-upload-button {
     transition: none;
+  }
+}
+
+@media (max-width: 600px) {
+  .image-upload-page {
+    align-items: start;
+    min-height: auto;
+    padding: 1rem 0.875rem 1.25rem;
+  }
+
+  .image-upload-card {
+    width: min(100%, 34rem);
+    padding: 1.25rem 1rem;
+    border-radius: 1.15rem;
+  }
+
+  .image-upload-brand {
+    margin-bottom: 0.8rem;
+  }
+
+  .image-upload-card h1 {
+    font-size: clamp(1.7rem, 8vw, 2.15rem);
+  }
+
+  .image-upload-description {
+    margin: 0.55rem auto 0.9rem;
+    font-size: 0.94rem;
+    line-height: 1.45;
+  }
+
+  .image-upload-dropzone {
+    gap: 0.45rem;
+    padding: 1rem 0.75rem;
+    border-radius: 0.9rem;
+  }
+
+  .image-upload-icon {
+    width: 2.5rem;
+    height: 2.5rem;
+    border-radius: 0.8rem;
+    font-size: 1.5rem;
+  }
+
+  .image-upload-cta,
+  .image-upload-button {
+    min-height: 2.75rem;
+    padding: 0.65rem 1rem;
+  }
+
+  .image-upload-status {
+    margin-top: 0.65rem;
+  }
+
+  .media-entry-camera-open {
+    width: 100%;
+    margin-top: 0.65rem;
+  }
+}
+
+@media (max-height: 720px) and (max-width: 760px) {
+  .image-upload-page {
+    align-items: start;
+    min-height: auto;
+    padding-top: 0.75rem;
+    padding-bottom: 0.75rem;
+  }
+
+  .image-upload-card {
+    padding: 1rem;
+  }
+
+  .image-upload-brand {
+    margin-bottom: 0.55rem;
+  }
+
+  .image-upload-description {
+    margin-top: 0.4rem;
+    margin-bottom: 0.65rem;
+  }
+
+  .image-upload-dropzone {
+    padding: 0.75rem;
+  }
+
+  .image-upload-icon {
+    width: 2rem;
+    height: 2rem;
+    font-size: 1.25rem;
+  }
+
+  .image-upload-cta {
+    margin-top: 0.2rem;
   }
 }

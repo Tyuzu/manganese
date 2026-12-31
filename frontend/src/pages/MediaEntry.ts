@@ -74,11 +74,12 @@ export function createMediaEntryPage({
   dropZone.tabIndex = 0;
   dropZone.setAttribute('role', 'button');
   dropZone.setAttribute('aria-label', `Choose or drop ${article} ${mediaName} file`);
+  dropZone.setAttribute('aria-describedby', 'media-entry-status');
 
   const icon = document.createElement('span');
   icon.className = 'image-upload-icon';
   icon.setAttribute('aria-hidden', 'true');
-  icon.textContent = '↑';
+  icon.textContent = route === '/pdf' ? '▤' : route === '/videos' ? '▶' : route === '/scan' ? '⌗' : '▧';
 
   const dropTitle = document.createElement('strong');
   dropTitle.textContent = `Drop ${pluralName} here`;
@@ -92,6 +93,7 @@ export function createMediaEntryPage({
 
   const status = document.createElement('p');
   status.className = 'image-upload-status';
+  status.id = 'media-entry-status';
   status.setAttribute('role', 'status');
   status.setAttribute('aria-live', 'polite');
 
@@ -114,13 +116,14 @@ export function createMediaEntryPage({
   const cameraButton = document.createElement('button');
   cameraButton.className = 'image-upload-button media-entry-camera-open';
   cameraButton.type = 'button';
-  cameraButton.textContent = supportsCamera === 'video' ? 'Record a video' : 'Use camera';
-  cameraButton.setAttribute('aria-label', supportsCamera === 'video' ? 'Open camera and record a video' : 'Open camera to take a photo');
+  cameraButton.textContent = supportsCamera === 'video' ? 'Open camera' : route === '/scan' ? 'Use camera' : 'Take a photo';
+  cameraButton.setAttribute('aria-label', supportsCamera === 'video' ? 'Open camera to record a video' : 'Open camera to take a photo');
 
   const captureButton = document.createElement('button');
   captureButton.className = 'image-upload-button media-entry-secondary';
   captureButton.type = 'button';
   captureButton.hidden = true;
+  captureButton.setAttribute('aria-pressed', 'false');
 
   const cancelCameraButton = document.createElement('button');
   cancelCameraButton.className = 'media-entry-cancel';
@@ -129,6 +132,7 @@ export function createMediaEntryPage({
   cancelCameraButton.hidden = true;
 
   const stopCamera = () => {
+    cameraRequestVersion += 1;
     discardRecording = true;
     if (recorder && recorder.state !== 'inactive') recorder.stop();
     recorder = null;
@@ -141,14 +145,19 @@ export function createMediaEntryPage({
     cameraButton.disabled = false;
     cameraButton.hidden = false;
     captureButton.hidden = true;
+    captureButton.disabled = false;
+    captureButton.setAttribute('aria-pressed', 'false');
+    captureButton.classList.remove('is-recording');
     cancelCameraButton.hidden = true;
     dropZone.hidden = false;
+    if (!disposed) cameraButton.focus();
   };
 
   let mediaStream: MediaStream | null = null;
   let recorder: MediaRecorder | null = null;
   let recordedChunks: Blob[] = [];
   let discardRecording = false;
+  let cameraRequestVersion = 0;
   let disposed = false;
   let wasConnected = false;
   let isSubmitting = false;
@@ -167,7 +176,7 @@ export function createMediaEntryPage({
   pageObserver.observe(document, { childList: true, subtree: true });
 
   const submitFile = (file?: File) => {
-    if (!file || isSubmitting) return;
+    if (!file || isSubmitting || disposed) return;
     if (!mediaTypeMatches(route, file)) {
       status.textContent = `Please choose a supported ${mediaName} file.`;
       return;
@@ -212,7 +221,7 @@ export function createMediaEntryPage({
   const showCameraError = (error: unknown) => {
     const name = (error as DOMException)?.name;
     status.textContent = name === 'NotAllowedError' || name === 'SecurityError'
-      ? 'Camera permission is needed. Check your browser permissions and try again.'
+      ? 'Camera permission was blocked. Allow camera access in your browser’s site settings, then try again.'
       : name === 'NotFoundError'
         ? 'No camera was found on this device.'
         : error instanceof Error
@@ -245,13 +254,14 @@ export function createMediaEntryPage({
 
   const openCamera = async () => {
     if (!navigator.mediaDevices?.getUserMedia) {
-      status.textContent = 'Camera access is not available in this browser.';
+      status.textContent = 'Camera access is not available in this browser. You can still choose an existing file.';
       return;
     }
     if (!window.isSecureContext) {
-      status.textContent = 'Camera access requires HTTPS or localhost.';
+      status.textContent = 'Camera access requires HTTPS or localhost. You can still choose an existing file.';
       return;
     }
+    const requestVersion = ++cameraRequestVersion;
     try {
       cameraButton.disabled = true;
       status.textContent = 'Opening camera…';
@@ -259,7 +269,7 @@ export function createMediaEntryPage({
         video: { facingMode: { ideal: 'environment' } },
         audio: supportsCamera === 'video',
       });
-      if (disposed) {
+      if (disposed || requestVersion !== cameraRequestVersion) {
         mediaStream.getTracks().forEach((track) => track.stop());
         mediaStream = null;
         return;
@@ -273,6 +283,7 @@ export function createMediaEntryPage({
       cancelCameraButton.hidden = false;
       captureButton.hidden = false;
       await preview.play();
+      captureButton.focus();
       status.textContent = supportsCamera === 'video' ? 'Camera ready. Start recording when you are ready.' : 'Camera ready. Take a photo when you are ready.';
       captureButton.textContent = supportsCamera === 'video' ? 'Start recording' : 'Take photo';
     } catch (error) {
@@ -308,6 +319,7 @@ export function createMediaEntryPage({
       }, { once: true });
       recorder.start();
       captureButton.textContent = 'Stop and use video';
+      captureButton.setAttribute('aria-pressed', 'true');
       captureButton.classList.add('is-recording');
       status.textContent = 'Recording. Select stop when you are done.';
     } catch (error) {
@@ -322,6 +334,7 @@ export function createMediaEntryPage({
         captureButton.disabled = true;
         recorder.stop();
         captureButton.classList.remove('is-recording');
+        captureButton.setAttribute('aria-pressed', 'false');
         status.textContent = 'Finishing video…';
       } else {
         startRecording();
