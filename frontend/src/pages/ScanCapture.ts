@@ -5,8 +5,6 @@ import {
   span,
 } from '../components/ui/dom';
 import {
-  createEditorFooter,
-  createEditorShell,
   createEditorTabNav,
 } from './shared';
 import { createScanCameraController } from './scan/camera';
@@ -31,6 +29,7 @@ import { createScanUploadController } from './scan/upload';
 import { createScanCameraActions } from './scan/camera-actions';
 import { createScanPageAdjustments } from './scan/page-adjustments';
 import { createScanUiHelpers } from './scan/ui';
+import { createScanEditorLayout } from './scan/editor-layout';
 import { consumePendingMediaUpload } from './upload-handoff';
 
 export async function createScanPage(): Promise<HTMLElement> {
@@ -568,90 +567,26 @@ export async function createScanPage(): Promise<HTMLElement> {
     rightInspector
   );
 
-  const modalFooter = createEditorFooter(
-    () => resetEditor(),
-    () => void triggerExport()
-  );
-
-  const {
-    root: editorRoot,
-    modal,
-    fullscreenButton,
-  } = createEditorShell({
-    title: 'Document Studio',
+  const editorLayout = createScanEditorLayout({
+    root,
     nav: sidePanelNav,
     workspace,
-    footer: modalFooter,
+    stage,
+    previewFrame,
     onReset: resetEditor,
-    onToggleFullscreen: () => toggleEditorFullscreen(),
-    rootClassName: 'scan-editor-root',
-    modalClassName: 'scan-editor-modal',
+    onSave: () => void triggerExport(),
+    onFilesDropped: processFiles,
+    onDispose: () => {
+      destroyed = true;
+      if (persistTimer) clearTimeout(persistTimer);
+      void saveSessionToIdb({ pages, activePageIndex });
+      void ocrController.dispose();
+      if (isCameraActive && controller) {
+        controller.stopCamera();
+        isCameraActive = false;
+      }
+    },
   });
-
-  modal.querySelector('.editor-title-row')?.classList.add('scan-title-row');
-
-  root.append(editorRoot);
-
-  function syncScanTabPlacement() {
-    const shell = modal.querySelector('.editor-shell-wrapper');
-
-    if (window.matchMedia('(max-width: 768px)').matches) {
-      stage.append(sidePanelNav);
-    } else if (shell) {
-      shell.insertBefore(sidePanelNav, workspace);
-    }
-  }
-
-  window.addEventListener('resize', syncScanTabPlacement);
-  syncScanTabPlacement();
-
-  const updateFullscreenButton = () => {
-    const isFullscreen = document.fullscreenElement === modal;
-    fullscreenButton.textContent = isFullscreen ? '⤡' : '⤢';
-    fullscreenButton.title = isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen';
-    fullscreenButton.setAttribute('aria-label', fullscreenButton.title);
-  };
-
-  document.addEventListener('fullscreenchange', updateFullscreenButton);
-
-  function toggleEditorFullscreen() {
-    if (!document.fullscreenEnabled) {
-      return;
-    }
-
-    if (document.fullscreenElement === modal) {
-      void document.exitFullscreen();
-    } else {
-      void modal.requestFullscreen();
-    }
-  }
-
-  // Drag and drop
-
-  const onDragOver = (event: DragEvent) => {
-    event.preventDefault();
-    previewFrame.classList.add('is-dragging');
-  };
-
-  const onDragLeave = (event: DragEvent) => {
-    if (!stage.contains(event.relatedTarget as Node)) {
-      previewFrame.classList.remove('is-dragging');
-    }
-  };
-
-  const onDrop = (event: DragEvent) => {
-    event.preventDefault();
-
-    previewFrame.classList.remove('is-dragging');
-
-    if (event.dataTransfer?.files) {
-      processFiles(event.dataTransfer.files);
-    }
-  };
-
-  stage.addEventListener('dragover', onDragOver);
-  stage.addEventListener('dragleave', onDragLeave);
-  stage.addEventListener('drop', onDrop);
 
   // Render
 
@@ -673,50 +608,7 @@ export async function createScanPage(): Promise<HTMLElement> {
   });
 
   renderAll();
-
-  // Cleanup when editor is removed
-
-  const observer = new MutationObserver(() => {
-    if (root.isConnected) {
-      return;
-    }
-
-    destroyed = true;
-
-    observer.disconnect();
-
-    document.removeEventListener(
-      'fullscreenchange',
-      updateFullscreenButton
-    );
-    window.removeEventListener('resize', syncScanTabPlacement);
-
-    stage.removeEventListener('dragover', onDragOver);
-    stage.removeEventListener('dragleave', onDragLeave);
-    stage.removeEventListener('drop', onDrop);
-
-    if (persistTimer) {
-      clearTimeout(persistTimer);
-    }
-
-    void saveSessionToIdb({
-      pages,
-      activePageIndex,
-    });
-
-    void ocrController.dispose();
-
-    // FIX: Properly stop camera stream and release hardware tracks on unmount
-    if (isCameraActive && controller) {
-      controller.stopCamera();
-      isCameraActive = false;
-    }
-  });
-
-  observer.observe(document.body, {
-    childList: true,
-    subtree: true,
-  });
+  editorLayout.observeRemoval();
 
   const pendingUpload = consumePendingMediaUpload('/scan');
   if (pendingUpload) {

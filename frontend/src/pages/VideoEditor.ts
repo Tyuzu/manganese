@@ -67,9 +67,9 @@ import {
 	bindVideoPreviewInteraction
 } from './video-editor/interaction';
 import {
-	applyEditorSnapshot,
-	serializeEditorSnapshot,
+	type SerializedEditorStateInput,
 } from './video-editor/editor-state';
+import { createVideoEditorStateController } from './video-editor/state-controller';
 import {
 	createProjectHistory
 } from './video-editor/history';
@@ -330,8 +330,8 @@ export async function createVideoEditorPage(): Promise < HTMLElement > {
 		renderToolControls,
 	});
 
-	function serializeEditorState(): VideoEditorState {
-		return serializeEditorSnapshot({
+	const videoStateController = createVideoEditorStateController({
+		getCurrentState: (): SerializedEditorStateInput => ({
 			trimStart,
 			trimEnd,
 			playbackRate,
@@ -360,85 +360,64 @@ export async function createVideoEditorPage(): Promise < HTMLElement > {
 			captionY,
 			filters,
 			duration,
-		});
+		}),
+		setCurrentState: (next) => {
+			trimStart = next.trimStart;
+			trimEnd = next.trimEnd;
+			playbackRate = next.playbackRate;
+			volume = next.volume;
+			aspectRatio = next.aspectRatio;
+			rotation = next.rotation;
+			flipH = next.flipH;
+			flipV = next.flipV;
+			previewQuality = next.previewQuality;
+			captionText = next.captionText;
+			captionSegments = next.captionSegments;
+			audioTracks = next.audioTracks;
+			captionTracks = next.captionTracks;
+			activeCaptionTrackId = next.activeCaptionTrackId;
+			activeTransition = next.activeTransition;
+			clipSegments = next.clipSegments;
+			activeBlendMode = next.activeBlendMode;
+			masks = next.masks;
+			playbackCurve = next.playbackCurve;
+			cubeLut = next.cubeLut;
+			captionSize = next.captionSize;
+			captionWeight = next.captionWeight;
+			captionBg = next.captionBg;
+			captionShadow = next.captionShadow;
+			captionX = next.captionX;
+			captionY = next.captionY;
+			Object.assign(filters, next.filters);
+		},
+		syncRuntime: () => {
+			pendingMask = null;
+			videoElement.playbackRate = playbackRate;
+			videoElement.volume = volume;
+			volumeSlider.value = String(volume);
+			setAspectRatio(aspectRatio);
+			videoElement.style.imageRendering = previewQuality === '1' ? 'auto' : 'pixelated';
+			videoElement.dataset.previewQuality = previewQuality;
+			updateTransforms();
+			applyCubeLut();
+			syncAudioTracks();
+			updateCaptions();
+			updateTrimMarkers();
+			applyVideoFilters();
+			applyMaskOverlay();
+			renderToolControls();
+		},
+	});
+
+	function serializeEditorState(): VideoEditorState {
+		return videoStateController.serialize();
 	}
 	function pushState() {
 		projectHistory.pushState();
 	}
 
 	function restoreState(state: Partial < VideoEditorState > , ) {
-		const next = applyEditorSnapshot({
-			trimStart,
-			trimEnd,
-			playbackRate,
-			volume,
-			aspectRatio,
-			rotation,
-			flipH,
-			flipV,
-			previewQuality,
-			captionText,
-			captionSegments,
-			audioTracks,
-			captionTracks,
-			activeCaptionTrackId,
-			activeTransition,
-			clipSegments,
-			activeBlendMode,
-			masks,
-			playbackCurve,
-			cubeLut,
-			captionSize,
-			captionWeight,
-			captionBg,
-			captionShadow,
-			captionX,
-			captionY,
-			filters,
-			duration,
-		}, state, );
-		trimStart = next.trimStart;
-		trimEnd = next.trimEnd;
-		playbackRate = next.playbackRate;
-		volume = next.volume;
-		aspectRatio = next.aspectRatio;
-		rotation = next.rotation;
-		flipH = next.flipH;
-		flipV = next.flipV;
-		previewQuality = next.previewQuality;
-		captionText = next.captionText;
-		captionSegments = next.captionSegments;
-		audioTracks = next.audioTracks;
-		captionTracks = next.captionTracks;
-		activeCaptionTrackId = next.activeCaptionTrackId;
-		activeTransition = next.activeTransition;
-		clipSegments = next.clipSegments;
-		activeBlendMode = next.activeBlendMode;
-		masks = next.masks;
-		playbackCurve = next.playbackCurve;
-		cubeLut = next.cubeLut;
-		captionSize = next.captionSize;
-		captionWeight = next.captionWeight;
-		captionBg = next.captionBg;
-		captionShadow = next.captionShadow;
-		captionX = next.captionX;
-		captionY = next.captionY;
-		Object.assign(filters, next.filters);
-		pendingMask = null;
-		videoElement.playbackRate = playbackRate;
-		videoElement.volume = volume;
-		volumeSlider.value = String(volume);
-		setAspectRatio(aspectRatio);
-		videoElement.style.imageRendering = previewQuality === '1' ? 'auto' : 'pixelated';
-		videoElement.dataset.previewQuality = previewQuality;
-		updateTransforms();
-		applyCubeLut();
-		syncAudioTracks();
-		updateCaptions();
-		updateTrimMarkers();
-		applyVideoFilters();
-		applyMaskOverlay();
-		renderToolControls();
+		videoStateController.restore(state);
 	}
 	async function hydrateProjectState() {
 		await projectLifecycleController.hydrateProjectState();

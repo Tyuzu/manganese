@@ -7,8 +7,6 @@ import {
 } from '../components/ui/dom';
 
 import {
-  createEditorFooter,
-  createEditorShell,
   createEditorTabNav,
 } from './shared';
 import {
@@ -36,6 +34,7 @@ import {
   createPdfDocumentLoader,
 } from './pdf/document';
 import { createPdfWorkspaceSession } from './pdf/workspace-session';
+import { createPdfEditorLayout } from './pdf/editor-layout';
 import { consumePendingMediaUpload } from './upload-handoff';
 import type { SavedPdfWorkspace } from './pdf/storage';
 
@@ -328,92 +327,17 @@ export async function createPdfScannerPage(): Promise<HTMLElement> {
     sidePanel,
   );
 
-  const modalFooter = createEditorFooter(
-    resetEditor,
-    saveWorkspaceLocally,
-  );
-
-  const {
-    root,
-    modal,
-    fullscreenButton,
-  } = createEditorShell({
-    title: 'PDF Editor',
+  const editorLayout = createPdfEditorLayout({
     nav: sidePanelNav,
     workspace,
-    footer: modalFooter,
-    onReset: resetEditor,
-    onToggleFullscreen: toggleEditorFullscreen,
-    modalClassName: 'editor-surface pdf-editor-surface',
+    stage,
+    previewContainer,
+    resetEditor,
+    saveWorkspace: saveWorkspaceLocally,
+    onFileDropped: (file) => { void loadDocumentFile(file); },
   });
-
-  root.classList.add('pdf-editor-root');
+  const { root } = editorLayout;
   root.append(fileInput);
-
-  function syncPdfTabPlacement() {
-    const shell = modal.querySelector('.editor-shell-wrapper');
-
-    if (window.matchMedia('(max-width: 768px)').matches) {
-      stage.append(sidePanelNav);
-    } else if (shell) {
-      shell.insertBefore(sidePanelNav, workspace);
-    }
-  }
-
-  window.addEventListener('resize', syncPdfTabPlacement);
-  syncPdfTabPlacement();
-
-  // --------------------------------------------------
-  // Fullscreen
-  // --------------------------------------------------
-
-  function updateFullscreenButton() {
-    if (!fullscreenButton) {
-      return;
-    }
-
-    fullscreenButton.textContent =
-      document.fullscreenElement === modal ? '⤡' : '⤢';
-  }
-
-  function toggleEditorFullscreen() {
-    if (!document.fullscreenEnabled) {
-      return;
-    }
-
-    if (document.fullscreenElement === modal) {
-      void document.exitFullscreen();
-    } else {
-      void modal.requestFullscreen();
-    }
-  }
-
-  document.addEventListener('fullscreenchange', updateFullscreenButton);
-
-  // --------------------------------------------------
-  // Drag and drop
-  // --------------------------------------------------
-
-  previewContainer.addEventListener('dragover', (event) => {
-    event.preventDefault();
-    previewContainer.classList.add('is-dragging');
-  });
-
-  previewContainer.addEventListener('dragleave', (event) => {
-    event.preventDefault();
-    previewContainer.classList.remove('is-dragging');
-  });
-
-  previewContainer.addEventListener('drop', (event) => {
-    event.preventDefault();
-    previewContainer.classList.remove('is-dragging');
-
-    const file = event.dataTransfer?.files[0];
-
-    if (file) {
-      void loadDocumentFile(file);
-    }
-  });
 
   // --------------------------------------------------
   // File loading with PDF.js parsing
@@ -653,11 +577,7 @@ export async function createPdfScannerPage(): Promise<HTMLElement> {
 
     destroyed = true;
 
-    document.removeEventListener(
-      'fullscreenchange',
-      updateFullscreenButton,
-    );
-    window.removeEventListener('resize', syncPdfTabPlacement);
+    editorLayout.dispose();
     window.removeEventListener('resize', applyVisualTransforms);
 
     if (uploadedFileUrl) {
@@ -677,7 +597,7 @@ export async function createPdfScannerPage(): Promise<HTMLElement> {
 
   renderEmptyDropzone();
   renderToolControls();
-  updateFullscreenButton();
+  editorLayout.updateFullscreenButton();
 
   const pendingUpload = consumePendingMediaUpload('/pdf');
   if (pendingUpload) {
