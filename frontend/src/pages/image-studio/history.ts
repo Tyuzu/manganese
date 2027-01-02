@@ -1,5 +1,5 @@
 import type { EditorDocument, ProjectState } from './types';
-import { stateFromDocument } from './renderer';
+import { stateFromDocument } from './project-state';
 
 export type EditSnapshot = {
   state: ProjectState;

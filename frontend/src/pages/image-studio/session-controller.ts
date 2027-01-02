@@ -1,6 +1,10 @@
 import ExifReader from 'exifreader';
 import type { EditorDocument, ExportMime, StoredProject } from './types';
-import { BitmapCache, WorkerRenderer, canvasToBlob, stateFromDocument } from './renderer';
+import { BitmapCache } from './bitmap-cache';
+import { WorkerRenderer } from './worker-renderer';
+import { canvasToBlob } from './renderer-assets';
+import { stateFromDocument } from './project-state';
+
 import type { ProjectDatabase } from './storage';
 import { createDocumentFromBlob } from './document';
 import { downloadRenderResult, exportImage as exportImageWithRenderer } from './export';

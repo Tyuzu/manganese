@@ -1,6 +1,6 @@
 import type { EditorDocument } from './types';
 import type { EditHistory } from './history';
-import { clamp } from './renderer';
+import { clamp } from './renderer-geometry';
 import { activeMaskLayer, rebuildMaskComposite, snapshotMaskLayer } from './masks';
 
 export interface CanvasInteractionState {

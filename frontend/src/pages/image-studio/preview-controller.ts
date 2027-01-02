@@ -1,5 +1,8 @@
 import type { EditorDocument, RenderResult } from './types';
-import { BitmapCache, WorkerRenderer, getGeometry, renderFallback } from './renderer';
+import { BitmapCache } from './bitmap-cache';
+import { WorkerRenderer } from './worker-renderer';
+import { getGeometry } from './renderer-geometry';
+import { renderFallback } from './fallback-renderer';
 import { getPreviewDimensions, previewCacheKey } from './document';
 import { mergeAdjustmentFilters } from './adjustments';
 import { drawPreview } from './presentation';

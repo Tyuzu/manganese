@@ -1,5 +1,5 @@
 import type { EditorDocument } from './types';
-import { getGeometry } from './renderer';
+import { getGeometry } from './renderer-geometry';
 
 export function applyCanvasTransform(
   doc: EditorDocument,

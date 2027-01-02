@@ -5,10 +5,8 @@ import { globalToast } from '../components/ui/notifications';
 import {
   type EditorDocument,
 } from './image-studio/types';
-import {
-  BitmapCache,
-  WorkerRenderer,
-} from './image-studio/renderer';
+import { BitmapCache } from './image-studio/bitmap-cache';
+import { WorkerRenderer } from './image-studio/worker-renderer';
 import { ProjectDatabase } from './image-studio/storage';
 import { buildFilterControls, buildImageStudioShell } from './image-studio/dom';
 import {

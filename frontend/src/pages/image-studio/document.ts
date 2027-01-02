@@ -1,11 +1,7 @@
 import { DEFAULT_FILTERS, type CropRect, type EditorDocument, type FilterState, type ProjectState } from './types';
-import {
-  clamp,
-  createId,
-  decodeImageWithOrientation,
-  getGeometry,
-  normalizedRotation,
-} from './renderer';
+import { clamp, getGeometry, normalizedRotation } from './renderer-geometry';
+import { createId } from './project-state';
+import { decodeImageWithOrientation } from './renderer-assets';
 
 export async function createDocumentFromBlob(
   blob: Blob,

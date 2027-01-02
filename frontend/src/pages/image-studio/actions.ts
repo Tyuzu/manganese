@@ -2,7 +2,7 @@ import { DEFAULT_FILTERS, type EditorDocument, type FilterState } from './types'
 import type { EditHistory } from './history';
 import type { ProjectDatabase } from './storage';
 import type { CanvasInteractionState } from './canvas-interactions';
-import { clamp, normalizedRotation } from './renderer';
+import { clamp, normalizedRotation } from './renderer-geometry';
 import { readCropInputs, resizeMaskCanvas } from './document';
 import { activeMaskLayer, hasVisibleMask, rebuildMaskComposite, snapshotMaskLayer } from './masks';
 import { selectImageStudioPanel } from './dom';

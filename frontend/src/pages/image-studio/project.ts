@@ -4,8 +4,8 @@ import {
   canvasToBlob,
   dataUrlToBlob,
   downloadBlob,
-  stateFromDocument,
-} from './renderer';
+} from './renderer-assets';
+import { stateFromDocument } from './project-state';
 
 export async function buildPortableProject(doc: EditorDocument): Promise<Record<string, unknown>> {
   const source = await blobToDataUrl(doc.source);

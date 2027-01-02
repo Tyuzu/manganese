@@ -1,6 +1,8 @@
 import type { EditorDocument, ExportMime, FilterState, RenderResult } from './types';
-import { getGeometry, mimeExtension, renderFallback, downloadBlob } from './renderer';
-import type { WorkerRenderer } from './renderer';
+import { getGeometry } from './renderer-geometry';
+import { mimeExtension, downloadBlob } from './renderer-assets';
+import { renderFallback } from './fallback-renderer';
+import type { WorkerRenderer } from './worker-renderer';
 
 export async function exportImage(
   doc: EditorDocument,

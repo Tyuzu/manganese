@@ -1,6 +1,6 @@
 import type { EditorDocument, FilterState } from './types';
 import type { CanvasInteractionState } from './canvas-interactions';
-import { clamp } from './renderer';
+import { clamp } from './renderer-geometry';
 import { activeMaskLayer, rebuildMaskComposite } from './masks';
 import { applyCanvasTransform } from './presentation';
 

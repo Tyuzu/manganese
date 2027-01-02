@@ -1,5 +1,5 @@
 import { DEFAULT_FILTERS, type EditorDocument, type FilterState } from './types';
-import { clamp } from './renderer';
+import { clamp } from './renderer-geometry';
 
 export function mergeAdjustmentFilters(doc: EditorDocument): FilterState {
   const result = { ...doc.filters };
