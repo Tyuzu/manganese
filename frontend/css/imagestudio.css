@@ -1418,3 +1418,52 @@
     grid-template-rows: minmax(200px, 44dvh) 48px minmax(0, 31dvh);
   }
 }
+
+/* Interactive crop markers */
+.ie-crop-overlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  touch-action: none;
+  z-index: 20;
+}
+
+.ie-crop-dim {
+  fill: rgba(0, 0, 0, 0.48);
+  pointer-events: none;
+}
+
+.ie-crop-outline {
+  fill: rgba(0, 120, 212, 0.08);
+  stroke: var(--color-primary);
+  stroke-width: 3;
+  vector-effect: non-scaling-stroke;
+  stroke-dasharray: 8 6;
+  pointer-events: none;
+}
+
+.ie-crop-handle {
+  fill: var(--color-surface);
+  stroke: var(--color-primary);
+  stroke-width: 3;
+  vector-effect: non-scaling-stroke;
+  pointer-events: auto;
+  touch-action: none;
+  cursor: move;
+}
+
+.ie-crop-corner {
+  r: 12;
+}
+
+.ie-crop-side {
+  r: 9;
+  fill: var(--color-bg-secondary);
+}
+
+@media (pointer: coarse) {
+  .ie-crop-corner { r: 16; }
+  .ie-crop-side { r: 13; }
+}

@@ -52,6 +52,7 @@ import {
 } from './image-studio/presentation';
 import { mergeAdjustmentFilters as mergedAdjustmentFilters } from './image-studio/adjustments';
 import { getRememberedActiveProject, rememberActiveProject } from './image-studio/active-project';
+import { createCropOverlay } from './image-studio/crop-overlay';
 
 export function createImageEditorPage(): HTMLDivElement {
   const pendingUpload = consumePendingMediaUpload('/images');
@@ -141,6 +142,27 @@ export function createImageEditorPage(): HTMLDivElement {
     if (!activeId) return null;
     return documents.get(activeId) || null;
   }
+
+  const cropOverlay = createCropOverlay({
+    root,
+    canvasFrame,
+    getDocument: activeDocument,
+    isCropActive: () =>
+      root.querySelector<HTMLElement>(
+        '.ie-sidebar-tabs [role="tab"][data-panel="crop"].active'
+      ) !== null,
+    onApply: (doc, crop) => {
+      doc.crop = crop;
+      resizeMaskCanvas(doc, true);
+      updateRevision(doc);
+      updateControls();
+      setStatus('Crop applied');
+    },
+  });
+
+  const refreshCropOverlay = (): void => {
+    cropOverlay.refresh();
+  };
 
   function updateRevision(doc: EditorDocument): void {
     doc.revision++;
@@ -381,6 +403,7 @@ export function createImageEditorPage(): HTMLDivElement {
       Math.round(doc.zoom * 100) + "%";
 
     applyCanvasTransformExternal(doc, canvas, overlayCanvas, canvasFrame, canvasScroll);
+    refreshCropOverlay();
 
     query<HTMLInputElement>('[data-role="brush-size"]').value =
       String(doc.brushSize);
@@ -1955,6 +1978,8 @@ export function createImageEditorPage(): HTMLDivElement {
         if (!selectedPanel) return;
         const selectedLabel = selectImageStudioPanel(root, selectedPanel);
         if (selectedLabel) setStatus(`${selectedLabel} tools selected`);
+        refreshCropOverlay();
+        requestAnimationFrame(refreshCropOverlay);
         return;
       }
 
@@ -2140,7 +2165,7 @@ export function createImageEditorPage(): HTMLDivElement {
 
       const doc = activeDocument();
       if (!doc) return;
-           const value = Number((event.target as HTMLInputElement).value);
+                             const value = Number((event.target as HTMLInputElement).value);
       doc[property] = clamp(value, property === 'brushHardness' ? 0 : 1, 100);
       query<HTMLElement>(`[data-role="${valueRole}"]`).textContent = value + '%';
       scheduleAutosave();
@@ -2229,13 +2254,17 @@ export function createImageEditorPage(): HTMLDivElement {
       Math.round(doc.zoom * 100) + "%";
 
     applyCanvasTransformExternal(doc, canvas, overlayCanvas, canvasFrame, canvasScroll);
+    refreshCropOverlay();
     updateRevision(doc);
   });
 
   if (typeof ResizeObserver !== "undefined") {
     const viewportResizeObserver = new ResizeObserver(() => {
       const doc = activeDocument();
-      if (doc) applyCanvasTransformExternal(doc, canvas, overlayCanvas, canvasFrame, canvasScroll);
+      if (doc) {
+        applyCanvasTransformExternal(doc, canvas, overlayCanvas, canvasFrame, canvasScroll);
+        refreshCropOverlay();
+      }
     });
     viewportResizeObserver.observe(canvasScroll);
   }
