@@ -53,6 +53,7 @@ describe('footer theme controls', () => {
     expect(appStore.getState().theme).toBe('nord');
     expect(JSON.parse(localStorage.getItem('my_spa_app_state') || '{}').state.theme).toBe('nord');
     expect(themeSelect.value).toBe('nord');
+    expect(shell.querySelector('[aria-label="Editor theme"]')).toBeNull();
 
     (shell as any).__unsubscribe();
     authActions.setTheme('dark');

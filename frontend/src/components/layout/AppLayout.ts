@@ -6,7 +6,7 @@ import '../../../css/nav.css';
 
 import { div, main, footer, p } from '../ui/dom';
 import { appStore, authActions } from '../../state/appState';
-import { APP_THEMES, EDITOR_THEMES, type AppTheme, type EditorThemeName } from '../../config/config';
+import { APP_THEMES, type AppTheme } from '../../config/config';
 import { updateNavActiveState } from './NavBar';
 import { createAppHeader } from './header';
 
@@ -33,27 +33,10 @@ function createFooterThemeControls(): { element: HTMLElement; destroy: () => voi
   appThemeSelect.addEventListener('change', () => authActions.setTheme(appThemeSelect.value as AppTheme));
   appThemeLabel.append(appThemeSelect);
 
-  const editorThemeLabel = document.createElement('label');
-  editorThemeLabel.className = 'footer-theme-control';
-  editorThemeLabel.append(document.createTextNode('Editor'));
-
-  const editorThemeSelect = document.createElement('select');
-  editorThemeSelect.className = 'footer-theme-select';
-  editorThemeSelect.setAttribute('aria-label', 'Editor theme');
-  EDITOR_THEMES.forEach((theme) => {
-    const option = document.createElement('option');
-    option.value = theme;
-    option.textContent = formatThemeName(theme);
-    editorThemeSelect.append(option);
-  });
-  editorThemeSelect.addEventListener('change', () => authActions.setEditorTheme(editorThemeSelect.value as EditorThemeName));
-  editorThemeLabel.append(editorThemeSelect);
-
-  controls.append(appThemeLabel, editorThemeLabel);
+  controls.append(appThemeLabel);
 
   const sync = (state = appStore.getState()) => {
     appThemeSelect.value = state.theme;
-    editorThemeSelect.value = state.editorTheme;
   };
   sync();
   const unsubscribe = appStore.subscribe(sync);

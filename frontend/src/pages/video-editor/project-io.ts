@@ -202,3 +202,32 @@ export async function loadEditorProject(params: {
     restoredVideoDataUrl: null,
   };
 }
+
+export async function hasSavedEditorProject(): Promise<boolean> {
+  if (!('indexedDB' in window)) return false;
+
+  let db: IDBDatabase | null = null;
+
+  try {
+    db = await openProjectDatabase(PROJECT_DATABASE, PROJECT_STORE);
+    const entry = await new Promise<StoredProject | undefined>((resolve, reject) => {
+      const tx = db!.transaction(PROJECT_STORE, 'readonly');
+      const request = tx.objectStore(PROJECT_STORE).get(PROJECT_ID);
+
+      request.onsuccess = () => resolve(request.result as StoredProject | undefined);
+      request.onerror = () => {
+        reject(request.error ?? new Error('Project lookup failed.'));
+      };
+    });
+
+    return Boolean(
+      entry?.state &&
+      entry.fileName &&
+      (entry.videoBlob instanceof Blob || typeof entry.videoDataUrl === 'string'),
+    );
+  } catch {
+    return false;
+  } finally {
+    db?.close();
+  }
+}

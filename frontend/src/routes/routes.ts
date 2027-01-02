@@ -94,6 +94,12 @@ export function setupRouter(mountId = 'app') {
     path: '/videos',
     handler: async () => {
       if (!hasPendingMediaUpload('/videos')) {
+        const { hasSavedEditorProject } = await import('../pages/video-editor/project-io');
+        if (await hasSavedEditorProject()) {
+          const { createVideoEditorPage } = await import('../pages/VideoEditor');
+          return createVideoEditorPage();
+        }
+
         const { createMediaEntryPage } = await import('../pages/MediaEntry');
         return createMediaEntryPage({
           route: '/videos',

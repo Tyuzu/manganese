@@ -69,9 +69,11 @@ export function createProjectLifecycleController(deps: ProjectLifecycleDeps) {
 
       if (!result.restoredState) return;
 
-      if (result.restoredFile && result.restoredVideoDataUrl) {
+      if (result.restoredFile) {
         deps.setCachedVideoFile(result.restoredFile);
-        deps.setCachedVideoDataUrl(result.restoredVideoDataUrl);
+        if (result.restoredVideoDataUrl) {
+          deps.setCachedVideoDataUrl(result.restoredVideoDataUrl);
+        }
         deps.setVideoFile(result.restoredFile, result.restoredState);
         return;
       }
