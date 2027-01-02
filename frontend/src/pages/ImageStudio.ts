@@ -1,5 +1,6 @@
 import '../../css/imagestudio.css';
 import { consumePendingMediaUpload } from './upload-handoff';
+import { globalToast } from '../components/ui/notifications';
 
 async function importRemote<T>(url: string): Promise<T> {
   return await import(/* @vite-ignore */ url);
@@ -93,9 +94,7 @@ export function createImageEditorPage(): HTMLDivElement {
     return element;
   };
 
-  const statusElement = query<HTMLElement>('[data-role="status"]');
   const loaderElement = query<HTMLElement>('[data-role="loader"]');
-  const engineStatus = query<HTMLElement>('[data-role="engine-status"]');
 
   const canvas = query<HTMLCanvasElement>('[data-role="canvas"]');
   const overlayCanvas = query<HTMLCanvasElement>('[data-role="mask-overlay"]');
@@ -129,9 +128,13 @@ export function createImageEditorPage(): HTMLDivElement {
   }
 
   function setStatus(message: string): void {
-    statusElement.textContent = message;
-    const mobileStatus = root.querySelector<HTMLElement>('[data-role="mobile-status"]');
-    if (mobileStatus) mobileStatus.textContent = message;
+    globalToast.show({
+      message,
+      variant: message.toLowerCase().includes('failed') || message.toLowerCase().includes('error')
+        ? 'error'
+        : 'info',
+      durationMs: 2200,
+    });
   }
 
   function activeDocument(): EditorDocument | null {
@@ -184,11 +187,7 @@ export function createImageEditorPage(): HTMLDivElement {
   }
 
   function refreshRendererStatus(): void {
-    if (renderer.available) {
-      engineStatus.textContent = "OffscreenCanvas worker renderer active";
-    } else {
-      engineStatus.textContent = "Canvas fallback renderer active";
-    }
+    // Renderer status is intentionally not displayed in the editor footer.
   }
 
   async function flushAllDocuments(): Promise<void> {
@@ -2138,9 +2137,10 @@ export function createImageEditorPage(): HTMLDivElement {
     ['brush-flow', 'brushFlow', 'brush-flow-value'],
   ] as const) {
     query<HTMLInputElement>(`[data-role="${role}"]`).addEventListener('input', (event) => {
+
       const doc = activeDocument();
       if (!doc) return;
-      const value = Number((event.target as HTMLInputElement).value);
+           const value = Number((event.target as HTMLInputElement).value);
       doc[property] = clamp(value, property === 'brushHardness' ? 0 : 1, 100);
       query<HTMLElement>(`[data-role="${valueRole}"]`).textContent = value + '%';
       scheduleAutosave();

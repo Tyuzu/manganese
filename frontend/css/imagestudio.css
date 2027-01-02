@@ -383,7 +383,7 @@
 /* Tabbed tool inspector, shared by desktop and mobile layouts. */
 .ie-layout:has(.ie-sidebar-tabs) {
   grid-template-columns: minmax(0, 1fr) minmax(280px, 320px);
-  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-rows: 46px minmax(0, 1fr);
 }
 
 .ie-layout:has(.ie-sidebar-tabs) .ie-workspace {
@@ -396,7 +396,9 @@
   display: flex;
   grid-column: 2;
   grid-row: 1;
+  align-self: start;
   align-items: stretch;
+  height: 46px;
   gap: 4px;
   min-width: 0;
   min-height: 46px;
@@ -406,10 +408,6 @@
   background: var(--color-bg-secondary);
   border-bottom: 1px solid var(--color-border);
   scrollbar-width: thin;
-}
-
-.ie-layout:has(.ie-sidebar-tabs) .ie-sidebar-tabs {
-  display: flex;
 }
 
 .ie-sidebar-tabs .ie-button {
@@ -924,33 +922,6 @@
 }
 
 /* ==========================================================================
-   Bottom Status Footer
-   ========================================================================== */
-.ie-footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-sm);
-  min-height: 26px;
-  height: auto;
-  padding: 4px var(--space-md);
-  background-color: var(--color-surface);
-  border-top: 1px solid var(--color-border);
-  font-size: 11px;
-  color: var(--color-muted);
-  flex-shrink: 0;
-}
-
-.ie-footer-status {
-  max-width: 180px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--color-fg);
-  font-weight: var(--font-weight-medium);
-}
-
-/* ==========================================================================
    Custom Fluent Scrollbars & Responsive Adjustments
    ========================================================================== */
 .ie-sidebar::-webkit-scrollbar,
@@ -1109,51 +1080,18 @@
     max-height: 42px;
   }
 
-  .ie-footer {
-    min-height: 34px;
-  }
-
-  .ie-footer-status {
-    max-width: 140px;
-  }
-
   .ie-layout:has(.ie-sidebar-tabs) {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: minmax(200px, 48dvh) 48px minmax(0, 31dvh);
+    grid-template-rows: minmax(200px, 48dvh) minmax(0, 31dvh) 48px;
     overflow: hidden;
   }
 
   .ie-layout:has(.ie-sidebar-tabs) .ie-workspace {
     grid-column: 1;
     grid-row: 1;
-    order: initial;
-    position: relative;
     height: auto;
     min-height: 200px;
-    flex: none;
-  }
-
-  .ie-layout:has(.ie-sidebar-tabs) .ie-sidebar-tabs {
-    grid-column: 1;
-    grid-row: 2;
-    display: flex;
-    min-height: 48px;
-    height: 48px;
-    padding: 6px;
-    border-top: 1px solid var(--color-border);
-    overflow: hidden;
-  }
-
-  .ie-layout:has(.ie-sidebar-tabs) .ie-sidebar-tabs .ie-button {
-    flex: 1 1 0;
-    width: auto;
-    min-width: 0;
-    height: 34px;
-    padding-inline: 3px;
-    font-size: clamp(10px, 2.8vw, 12px);
-    letter-spacing: -0.02em;
-    white-space: nowrap;
   }
 
   .ie-layout:has(.ie-sidebar-tabs) .ie-tab-panel {
@@ -1161,35 +1099,56 @@
     grid-row: 3;
     width: 100%;
     max-height: 31dvh;
-    overflow-x: hidden;
-    overflow-y: auto;
+    min-height: 0;
+  }
+
+  .ie-layout:has(.ie-sidebar-tabs) .ie-sidebar-tabs,
+  .ie-mobile-sidebar-tabs {
+    grid-column: 1;
+    grid-row: 2;
+    align-self: stretch;
+    display: flex;
+    width: 100%;
+    height: 48px;
+    max-height: 48px;
+    align-items: center;
+    padding: 6px;
+    border-top: 1px solid var(--color-border);
+    border-bottom: 0;
+    overflow-x: auto;
+    overflow-y: hidden;
+  }
+
+  .ie-layout:has(.ie-sidebar-tabs) .ie-sidebar-tabs .ie-button,
+  .ie-mobile-sidebar-tabs .ie-button {
+    flex: 1 1 0;
+    width: auto;
+    min-width: 38px;
+    height: 34px;
+    padding-inline: 3px;
   }
 }
 
 @media (max-width: 480px) {
-  .ie-workspace {
-    flex-basis: 42vh;
-    min-height: 220px;
+  .image-studio.is-empty .ie-empty {
+    width: calc(100% - 24px);
+    min-height: 236px;
   }
 
-  .ie-sidebar.left,
-  .ie-sidebar.right {
-    max-height: 34dvh;
+  .image-studio.is-empty .ie-empty strong {
+    font-size: 19px;
   }
 
-  .ie-footer {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 4px 8px;
-    padding: 4px 8px;
+  .ie-upload-input {
+    max-width: 100%;
   }
 
-  .ie-footer > span:first-child {
-    display: none;
+  .ie-layout {
+    grid-template-rows: minmax(200px, 44dvh) 48px minmax(0, 31dvh);
   }
 
-  .ie-footer-status {
-    max-width: 180px;
+  .ie-layout.mobile-tab-none {
+    grid-template-rows: minmax(200px, 44dvh) 48px 0;
   }
 }
 
@@ -1429,169 +1388,33 @@
   }
 }
 
-@media (max-width: 480px) {
-  .image-studio.is-empty .ie-empty {
-    width: calc(100% - 24px);
-    min-height: 236px;
-  }
-
-  .image-studio.is-empty .ie-empty strong {
-    font-size: 19px;
-  }
-
-  .ie-upload-input {
-    max-width: 100%;
-  }
-
-  .ie-layout {
-    grid-template-rows: minmax(200px, 44dvh) 48px minmax(0, 31dvh);
-  }
-
-  .ie-layout.mobile-tab-none {
-    grid-template-rows: minmax(200px, 44dvh) 48px 0;
-  }
-}
-
-.ie-filter-reset {
-  width: 22px;
-  height: 22px;
-  margin-left: auto;
-  padding: 0;
-  border: 1px solid transparent;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--color-muted);
-  cursor: pointer;
-  line-height: 20px;
-}
-
-.ie-filter-reset:hover,
-.ie-filter-reset:focus-visible {
-  border-color: var(--color-border);
-  color: var(--color-fg);
-  background: var(--color-hover);
-}
-
-.ie-filter-reset:disabled {
-  opacity: 0.35;
-  cursor: default;
-}
-
-.ie-mask-overlay {
-  display: block;
-}
-
-/* Mobile aside tabs: one panel is visible at a time. */
-.ie-mobile-sidebar-tabs {
-  display: none;
-}
-
+/* Mobile tabbed editor: canvas, tabs, then active tab content. */
 @media (max-width: 768px) {
-  .ie-layout {
+  .ie-layout:has(.ie-sidebar-tabs) {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: minmax(200px, 48dvh) 48px minmax(0, 31dvh);
   }
 
-  .ie-layout.mobile-tab-none {
-    grid-template-rows: minmax(200px, 48dvh) 48px 0;
-  }
-
-  .ie-workspace {
+  .ie-layout:has(.ie-sidebar-tabs) .ie-workspace {
     grid-column: 1;
     grid-row: 1;
-    order: initial;
-    position: relative;
-    flex: none;
-    height: 48dvh;
-    min-height: 200px;
   }
 
-  .ie-canvas-scroll {
-    min-height: 0;
-  }
-
+  .ie-layout:has(.ie-sidebar-tabs) .ie-sidebar-tabs,
   .ie-mobile-sidebar-tabs {
-    display: grid;
     grid-column: 1;
     grid-row: 2;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 4px;
-    align-items: center;
-    height: 48px;
-    padding: 6px;
-    border-top: 1px solid var(--color-border);
-    border-bottom: 1px solid var(--color-border);
-    background: var(--color-bg-secondary);
   }
 
-  .ie-mobile-sidebar-tabs .ie-button {
-    width: 100%;
-    min-width: 0;
-    height: 34px;
-    padding-inline: 12px;
-    border: 1px solid transparent;
-    border-radius: var(--radius-md);
-    background: transparent;
-    color: var(--color-fg-secondary);
-    font-size: var(--font-size-sm);
-    font-weight: 600;
-    touch-action: manipulation;
-  }
-
-  .ie-mobile-sidebar-tabs .ie-button:hover:not(.active) {
-    background: var(--color-card-hover);
-    border-color: var(--color-border-light);
-    color: var(--color-fg);
-  }
-
-  .ie-mobile-sidebar-tabs .ie-button.active {
-    background: var(--color-primary);
-    border-color: var(--color-primary);
-    color: var(--color-primary-fg);
-    box-shadow: 0 1px 3px color-mix(in srgb, var(--color-primary) 28%, transparent);
-  }
-
-  .ie-sidebar.left,
-  .ie-sidebar.right {
+  .ie-layout:has(.ie-sidebar-tabs) .ie-tab-panel {
     grid-column: 1;
     grid-row: 3;
-    order: initial;
-    width: 100%;
-    flex: none;
-    max-height: 31dvh;
-  }
-
-  .ie-layout.mobile-tab-left .ie-sidebar.right,
-  .ie-layout.mobile-tab-right .ie-sidebar.left,
-  .ie-layout.mobile-tab-none .ie-sidebar.left,
-  .ie-layout.mobile-tab-none .ie-sidebar.right {
-    display: none;
-  }
-
-  .ie-sidebar .ie-sidebar-toggle-bar {
-    display: none;
   }
 }
 
 @media (max-width: 480px) {
-  .ie-layout {
-    grid-template-rows: minmax(200px, 44dvh) 48px minmax(0, 31dvh);
-  }
-
-  .ie-layout.mobile-tab-none {
-    grid-template-rows: minmax(200px, 44dvh) 48px 0;
-  }
-
-  .ie-workspace {
-    height: 44dvh;
-  }
-
   .ie-layout:has(.ie-sidebar-tabs) {
     grid-template-rows: minmax(200px, 44dvh) 48px minmax(0, 31dvh);
-  }
-
-  .ie-layout:has(.ie-sidebar-tabs) .ie-workspace {
-    height: auto;
   }
 }

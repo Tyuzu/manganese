@@ -181,13 +181,6 @@ export function buildImageStudioShell(): HTMLDivElement {
 
   loader.hidden = true;
 
-  const statusText = createElement('span', 'ie-footer-status', {
-    'data-role': 'status',
-    'aria-live': 'polite',
-  });
-
-  statusText.textContent = 'Ready';
-
   const documentInfo = createElement('span', 'ie-tabs-document-info', {
     'data-role': 'document-info',
   });
@@ -654,23 +647,7 @@ export function buildImageStudioShell(): HTMLDivElement {
   const layout = createElement('div', 'ie-layout');
   layout.append(workspace, sidebarTabs, ...panels);
 
-  // Footer
-  const footer = createElement('footer', 'ie-footer');
-
-  const engineDescription = createElement('span');
-  engineDescription.textContent =
-    'Worker rendering · Tiled processing · IndexedDB autosave';
-
-  const engineStatus = createElement('span', '', {
-    'data-role': 'engine-status',
-    'aria-live': 'polite',
-  });
-
-  engineStatus.textContent = 'Checking renderer…';
-
-  footer.append(engineDescription, statusText, engineStatus);
-
-  root.append(header, tabs, layout, footer);
+  root.append(header, tabs, layout);
 
   // Export dialog
   const exportDialog = createElement('dialog', 'ie-export-dialog', {
