@@ -4,9 +4,6 @@ import {
 	div,
 } from '../components/ui/dom';
 import {
-	createDetailPanel,
-} from './shared';
-import {
 	createTimelineTrackShell,
 	createVideoEditorTabBar,
 	createVideoUploadDropzone,
@@ -21,7 +18,6 @@ import {
 	DEFAULT_PLAYBACK_CURVE,
 	type AudioTrack,
 	type BlendMode,
-	type CaptionStyle,
 	type CaptionTrack,
 	type ClipTransition,
 	type MaskItem,
@@ -37,12 +33,7 @@ import {
 	createVideoStageElements
 } from './video-editor/dom';
 import {
-	buildSrtFromSegments,
-	parseSrtText
-} from './video-editor/captions';
-import {
 	clampValue,
-	cloneCaptionSegments,
 	formatTime,
 } from './video-editor/utils';
 import {
@@ -50,13 +41,6 @@ import {
 	syncPlaybackButton,
 	togglePlayback,
 } from './video-editor/transport';
-import { cubeLutToColorMatrix } from './video-editor/rendering';
-import {
-	createTimelinePanel
-} from './video-editor/timeline';
-import {
-	createExportPanel
-} from './video-editor/export';
 import {
 	createVideoExportController
 } from './video-editor/export-pipeline';
@@ -96,6 +80,10 @@ import {
 	resetEditor as resetEditorController,
 	seekVideoTo as seekVideoToController,
 } from './video-editor/media';
+import { createCaptionController } from './video-editor/captions-controller';
+import { createPreviewEffects } from './video-editor/preview-effects';
+import { createTimelineView } from './video-editor/timeline-view';
+import { createVideoEditorToolRenderer } from './video-editor/tool-renderer';
 export async function createVideoEditorPage(): Promise < HTMLElement > {
 	const pendingUpload = consumePendingMediaUpload('/videos');
 	// ============================================================
@@ -162,6 +150,9 @@ export async function createVideoEditorPage(): Promise < HTMLElement > {
 		startY: 0,
 	};
 	let interactionModeEnabled = false;
+	let captionController!: ReturnType<typeof createCaptionController>;
+	let previewEffects!: ReturnType<typeof createPreviewEffects>;
+	let toolRenderer: ReturnType<typeof createVideoEditorToolRenderer> | null = null;
 	// ============================================================
 	// 2. VIDEO ELEMENT AND PREVIEW CONTAINERS
 	// ============================================================
@@ -189,20 +180,38 @@ export async function createVideoEditorPage(): Promise < HTMLElement > {
 		getCaptionX: () => captionX,
 		setCaptionX: (value: number) => {
 			captionX = value;
-			applyActiveCaptionEdits(false, true);
+			captionController.applyActiveCaptionEdits(false, true);
 		},
 		getCaptionY: () => captionY,
 		setCaptionY: (value: number) => {
 			captionY = value;
-			applyActiveCaptionEdits(false, true);
+			captionController.applyActiveCaptionEdits(false, true);
 		},
 		pushState,
-		applyVideoFilters,
+		applyVideoFilters: () => previewEffects.applyVideoFilters(),
 	});
+	previewEffects = createPreviewEffects({
+		videoElement,
+		videoContainer: videoContainer as HTMLDivElement,
+		maskOverlay,
+		getPendingMask: () => pendingMask,
+		getMasks: () => masks,
+		getPreviewQuality: () => previewQuality,
+		getFlipH: () => flipH,
+		getFlipV: () => flipV,
+		getZoomLevel: () => viewportZoom.zoomLevel,
+		getPanX: () => viewportZoom.panX,
+		getPanY: () => viewportZoom.panY,
+		getRotation: () => rotation,
+		getFilters: () => filters,
+		getCubeLut: () => cubeLut,
+		clampViewportZoom,
+	});
+	const { applyMaskOverlay, applyVideoFilters, applyCubeLut, updateTransforms } = previewEffects;
 	// ============================================================
 	// 4. VIDEO TIMELINE AND PLAYBACK UI
 	// ============================================================
-	let isScrubbingTimeline = false;
+	let timelineView!: ReturnType<typeof createTimelineView>;
 	const {
 		playheadLine,
 		trimStartMarker,
@@ -214,39 +223,69 @@ export async function createVideoEditorPage(): Promise < HTMLElement > {
 		timelineTrackArea,
 	} = createTimelineWidgets({
 		onScrubFromClientX: (clientX: number) => {
-			if (!duration) return;
-			const rect = timelineTrackArea.getBoundingClientRect();
-			if (!rect.width) return;
-			const ratio = clampValue((clientX - rect.left) / rect.width, 0, 1);
-			videoElement.currentTime = ratio * duration;
-			isScrubbingTimeline = true;
+			timelineView.beginScrub(clientX);
 		},
 	});
-	window.addEventListener('mousemove', (event: MouseEvent) => {
-		if (!isScrubbingTimeline) return;
-		updatePlayheadFromMouseEvent(event);
+	timelineView = createTimelineView({
+		videoElement,
+		timelineTrackArea,
+		playheadLine,
+		trimStartMarker,
+		trimEndMarker,
+		trimActiveZone,
+		videoTrackSegment,
+		getDuration: () => duration,
+		getTrimStart: () => trimStart,
+		getTrimEnd: () => trimEnd,
+		getAudioTracks: () => audioTracks,
+		getCaptionTracks: () => captionTracks,
 	});
-	window.addEventListener('mouseup', () => {
-		isScrubbingTimeline = false;
+	const { updateTrimMarkers, renderTimelineRows } = timelineView;
+	captionController = createCaptionController({
+		captionOverlay,
+		videoContainer: videoContainer as HTMLDivElement,
+		videoElement,
+		getCaptionTracks: () => captionTracks,
+		setCaptionTracks: (next) => { captionTracks = next; },
+		getActiveCaptionTrackId: () => activeCaptionTrackId,
+		setActiveCaptionTrackId: (next) => { activeCaptionTrackId = next; },
+		getCaptionSegments: () => captionSegments,
+		setCaptionSegments: (next) => { captionSegments = next; },
+		getCaptionText: () => captionText,
+		setCaptionText: (next) => { captionText = next; },
+		getCurrentTime: () => currentTime,
+		getDuration: () => duration,
+		getCurrentCaptionStyle: () => ({
+			size: captionSize,
+			weight: captionWeight,
+			background: captionBg,
+			shadow: captionShadow,
+			x: captionX,
+			y: captionY,
+		}),
+		setCurrentCaptionStyle: (style) => {
+			captionSize = style.size;
+			captionWeight = style.weight;
+			captionBg = style.background;
+			captionShadow = style.shadow;
+			captionX = style.x;
+			captionY = style.y;
+		},
+		getZoomLevel: () => viewportZoom.zoomLevel,
+		renderTimelineRows,
+		pushState,
+		renderToolControls,
 	});
-
-	function updatePlayheadFromMouseEvent(event: MouseEvent) {
-		const rect = timelineTrackArea.getBoundingClientRect();
-		if (!rect.width || !duration) return;
-		const clickX = event.clientX - rect.left;
-		const ratio = clampValue(clickX / rect.width, 0, 1);
-		videoElement.currentTime = ratio * duration;
-	}
-
-	function updateTrimMarkers() {
-		if (!duration) return;
-		const startPct = (trimStart / duration) * 100;
-		const endPct = (trimEnd / duration) * 100;
-		trimStartMarker.style.left = `${startPct}%`;
-		trimEndMarker.style.left = `${endPct}%`;
-		trimActiveZone.style.left = `${startPct}%`;
-		trimActiveZone.style.right = `${100 - endPct}%`;
-	}
+	const {
+		ensureCaptionTrack,
+		syncCurrentCaptionTrack,
+		applyActiveCaptionEdits,
+		getCurrentCaptionStyle,
+		importSubtitleFile,
+		exportSubtitleFile,
+		getActiveCaption,
+		updateCaptions,
+	} = captionController;
 	// ============================================================
 	// 5. PROJECT STATE, HISTORY AND SERIALIZATION
 	// ============================================================
@@ -290,73 +329,6 @@ export async function createVideoEditorPage(): Promise < HTMLElement > {
 		getVideoElementSrc: () => videoElement.src,
 		renderToolControls,
 	});
-
-	function ensureCaptionTrack(): CaptionTrack {
-		if (!captionTracks.length) {
-			const defaultTrack: CaptionTrack = {
-				id: Date.now() + Math.floor(Math.random() * 1000),
-				label: 'Primary Captions',
-				color: '#a78bfa',
-				enabled: true,
-				segments: cloneCaptionSegments(captionSegments),
-			};
-			captionTracks = [defaultTrack];
-		}
-		const activeTrack = captionTracks.find((track) => track.id === activeCaptionTrackId) ?? captionTracks[0];
-		if (!activeTrack) {
-			const fallbackTrack: CaptionTrack = {
-				id: Date.now() + Math.floor(Math.random() * 1000),
-				label: 'Primary Captions',
-				color: '#a78bfa',
-				enabled: true,
-				segments: cloneCaptionSegments(captionSegments),
-			};
-			captionTracks = [fallbackTrack];
-			activeCaptionTrackId = fallbackTrack.id;
-			return fallbackTrack;
-		}
-		activeCaptionTrackId = activeTrack.id;
-		return activeTrack;
-	}
-	function syncCurrentCaptionTrack() {
-		const currentTrack = ensureCaptionTrack();
-		currentTrack.segments = cloneCaptionSegments(captionSegments);
-		currentTrack.label = currentTrack.label || 'Captions';
-	}
-	function applyActiveCaptionEdits(updateText = false, updateStyle = false) {
-		const activeTrack = ensureCaptionTrack();
-		const activeCue = activeTrack.segments.find(
-			(segment) => currentTime >= segment.start && currentTime <= segment.end,
-		);
-		if (!activeCue) return;
-		if (updateText) activeCue.text = captionText;
-		if (updateStyle) activeCue.style = getCurrentCaptionStyle();
-		captionSegments = cloneCaptionSegments(activeTrack.segments);
-		updateCaptions();
-	}
-
-	function renderTimelineRows() {
-		const rows: HTMLElement[] = [videoTrackSegment];
-		for (const track of audioTracks) {
-			rows.push(div({
-				className: 'timeline-row-audio',
-			}, div({
-				className: 'timeline-row-label',
-			}, `${track.label || 'Audio'} ${track.enabled ? '• Live' : '• Muted'}`, ), div({
-				className: 'timeline-row-meta',
-			}, `${(track.volume * 100).toFixed(0)}%`, ), ), );
-		}
-		for (const track of captionTracks) {
-			rows.push(div({
-				className: 'timeline-row-caption',
-			}, div({
-				className: 'timeline-row-label',
-			}, `${track.label || 'Captions'} ${track.enabled ? '• Visible' : '• Hidden'}`, ), div({
-				className: 'timeline-row-meta',
-			}, `${track.segments.length} cues`, ), ), );
-		}
-		timelineTrackArea.replaceChildren(playheadLine, ...rows);
-	}
 
 	function serializeEditorState(): VideoEditorState {
 		return serializeEditorSnapshot({
@@ -491,178 +463,6 @@ export async function createVideoEditorPage(): Promise < HTMLElement > {
 		if (!videoElement.src || !duration) return;
 		videoElement.playbackRate = playbackRate;
 		videoElement.defaultPlaybackRate = playbackRate;
-	}
-
-	function getCurrentCaptionStyle(): CaptionStyle {
-		return {
-			size: captionSize,
-			weight: captionWeight,
-			background: captionBg,
-			shadow: captionShadow,
-			x: captionX,
-			y: captionY,
-		};
-	}
-	async function importSubtitleFile(file: File) {
-		const rawText = await file.text();
-		const segments = parseSrtText(rawText, getCurrentCaptionStyle, );
-		if (!segments.length) {
-			alert('No valid subtitle cues were found in this file.', );
-			return;
-		}
-		const targetTrack = ensureCaptionTrack();
-		captionSegments = cloneCaptionSegments(segments);
-		targetTrack.segments = cloneCaptionSegments(segments);
-		captionText = segments[0].text;
-		captionSize = segments[0].style.size;
-		captionWeight = segments[0].style.weight;
-		captionBg = segments[0].style.background;
-		captionShadow = segments[0].style.shadow;
-		captionX = segments[0].style.x;
-		captionY = segments[0].style.y;
-		updateCaptions();
-		renderTimelineRows();
-		pushState();
-		renderToolControls();
-	}
-
-	function exportSubtitleFile() {
-		if (!captionSegments.length && !captionText.trim()) {
-			alert('Add subtitle content before exporting a subtitle file.', );
-			return;
-		}
-		const segments = captionSegments.length > 0 ? captionSegments : [{
-			id: 1,
-			start: 0,
-			end: Math.max(3, duration || 3),
-			text: captionText,
-			style: getCurrentCaptionStyle(),
-		}, ];
-		const subtitleText = buildSrtFromSegments(segments);
-		const blob = new Blob(
-			[subtitleText], {
-				type: 'text/plain;charset=utf-8',
-			}, );
-		const url = URL.createObjectURL(blob);
-		const anchor = document.createElement('a');
-		anchor.href = url;
-		anchor.download = 'captions.srt';
-		document.body.appendChild(anchor);
-		anchor.click();
-		anchor.remove();
-		URL.revokeObjectURL(url);
-	}
-
-	function getActiveCaption(): TimedCaption | null {
-		const activeTrack = ensureCaptionTrack();
-		const activeSegments = activeTrack.segments.length ? activeTrack.segments : captionSegments;
-		const activeCaption = activeSegments.find(
-			(segment) => currentTime >= segment.start && currentTime <= segment.end, );
-		if (activeCaption) return activeCaption;
-		if (!captionText.trim()) return null;
-		return {
-			id: 0,
-			start: 0,
-			end: duration || 0,
-			text: captionText,
-			style: getCurrentCaptionStyle(),
-		};
-	}
-	function updateCaptions() {
-		const activeCaption = getActiveCaption();
-		const resolvedText = activeCaption?.text ?? captionText;
-		if (!resolvedText.trim()) {
-			captionOverlay.classList.add('hidden-state');
-			return;
-		}
-		const styleSource = activeCaption?.style ?? getCurrentCaptionStyle();
-		captionOverlay.textContent = resolvedText;
-		captionOverlay.style.fontSize = `${styleSource.size}px`;
-		captionOverlay.style.fontWeight = styleSource.weight;
-		captionOverlay.style.backgroundColor = styleSource.background;
-		captionOverlay.style.textShadow = styleSource.shadow ? '0 2px 4px rgba(0,0,0,0.8)' : 'none';
-		const containerRect = videoContainer.getBoundingClientRect();
-		const videoRect = videoElement.getBoundingClientRect();
-		const left = videoRect.left - containerRect.left + (styleSource.x / 100) * videoRect.width;
-		const top = videoRect.top - containerRect.top + (styleSource.y / 100) * videoRect.height;
-		captionOverlay.style.left = `${left}px`;
-		captionOverlay.style.top = `${top}px`;
-		captionOverlay.style.right = 'auto';
-		captionOverlay.style.bottom = 'auto';
-		captionOverlay.style.transform = `translate(-50%, -50%) scale(${viewportZoom.zoomLevel})`;
-		captionOverlay.classList.remove('hidden-state');
-	}
-
-	function applyMaskOverlay() {
-		const visibleMasks = pendingMask ? [...masks.filter((mask) => mask.id !== pendingMask?.id),
-			pendingMask,
-		] : masks;
-		maskOverlay.replaceChildren();
-		if (!visibleMasks.length) {
-			maskOverlay.classList.add('hidden-state');
-			return;
-		}
-		maskOverlay.classList.remove('hidden-state');
-		for (const mask of visibleMasks) {
-			const element = div({
-				className: 'mask-overlay-item',
-				style: ['position:absolute', `left:${mask.x}%`, `top:${mask.y}%`, `width:${Math.max(1, mask.width)}%`, `height:${Math.max(1, mask.height)}%`, `opacity:${clampValue(mask.opacity, 0, 1)}`, `background:${mask.color}22`, `border:2px solid ${mask.color}`, `border-radius:${mask.type === 'circle' ? '50%' : '12px'}`, `box-shadow:0 0 ${Math.max(0, mask.blur)}px ${mask.color}`, `filter:blur(${Math.min(Math.max(mask.blur, 0), 12)}px)`, 'transform:translate(-50%,-50%)', ].join(';'),
-			});
-			if (mask.type === 'freehand' && mask.points.length > 2) {
-				const points = mask.points.map((point) => `${point.x}% ${point.y}%`).join(',');
-				element.style.clipPath = `polygon(${points})`;
-			}
-			maskOverlay.append(element);
-		}
-	}
-
-	function applyVideoFilters() {
-		const qualityScale = Number(previewQuality);
-		const upscaleForPreview = 1 / qualityScale;
-		const scaleX = (flipH ? -1 : 1) * viewportZoom.zoomLevel * upscaleForPreview;
-		const scaleY = (flipV ? -1 : 1) * viewportZoom.zoomLevel * upscaleForPreview;
-		const exposureBoost = filters.exposure / 100;
-		const brightness = clampValue(filters.brightness * exposureBoost, 0, 200, );
-		const contrast = clampValue(filters.contrast, 0, 250, );
-		const saturation = clampValue(filters.saturate, 0, 250, );
-		const filterStack = [`brightness(${brightness}%)`, `contrast(${contrast}%)`, `saturate(${saturation}%)`, `hue-rotate(${filters.temperature + filters.tint}deg)`, `blur(${clampValue(filters.blur, 0, 20)}px)`, `grayscale(${clampValue(filters.grayscale, 0, 100)}%)`, `sepia(${clampValue(filters.sepia, 0, 100)}%)`];
-		if (cubeLut) filterStack.push('url(#video-editor-cube-lut)');
-		videoElement.style.filter = filterStack.join(' ');
-		videoElement.style.transform = [`translate(${viewportZoom.panX}px, ${viewportZoom.panY}px)`, `rotate(${rotation}deg)`, `scale(${scaleX}, ${scaleY})`, ].join(' ');
-		videoElement.style.width = qualityScale < 1 ? `${qualityScale * 100}%` : '';
-		videoElement.style.height = qualityScale < 1 ? `${qualityScale * 100}%` : '';
-		videoElement.style.imageRendering = qualityScale < 1 ? 'pixelated' : 'auto';
-		applyMaskOverlay();
-	}
-
-	function applyCubeLut() {
-		const existing = videoContainer.querySelector('#video-editor-cube-lut-defs');
-		existing?.remove();
-		if (!cubeLut) {
-			applyVideoFilters();
-			return;
-		}
-		const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-		svg.id = 'video-editor-cube-lut-defs';
-		svg.setAttribute('aria-hidden', 'true');
-		svg.style.position = 'absolute';
-		svg.style.width = '0';
-		svg.style.height = '0';
-		const filter = document.createElementNS('http://www.w3.org/2000/svg', 'filter');
-		filter.id = 'video-editor-cube-lut';
-		filter.setAttribute('color-interpolation-filters', 'sRGB');
-		const matrix = document.createElementNS('http://www.w3.org/2000/svg', 'feColorMatrix');
-		matrix.setAttribute('type', 'matrix');
-		matrix.setAttribute('values', cubeLutToColorMatrix(cubeLut).join(' '));
-		filter.append(matrix);
-		svg.append(filter);
-		videoContainer.append(svg);
-		applyVideoFilters();
-	}
-
-	function updateTransforms() {
-		clampViewportZoom();
-		applyVideoFilters();
 	}
 
 	function syncPlaybackUI() {
@@ -844,15 +644,8 @@ export async function createVideoEditorPage(): Promise < HTMLElement > {
 	function updateRenderProgressUI(progress: number) {
 		const safeProgress = clampValue(progress, 0, 100);
 		renderProgress = safeProgress;
-		if (renderProgressLabel) {
-			renderProgressLabel.textContent = `Rendering Video... ${Math.round(safeProgress)}%`;
-		}
-		if (renderProgressFill) {
-			renderProgressFill.style.width = `${safeProgress}%`;
-		}
+		toolRenderer?.updateProgress(safeProgress);
 	}
-	let renderProgressLabel: HTMLElement | null = null;
-	let renderProgressFill: HTMLElement | null = null;
 
 	function seekVideoTo(seconds: number): Promise < void > {
 		return seekVideoToController({
@@ -1296,6 +1089,52 @@ export async function createVideoEditorPage(): Promise < HTMLElement > {
 		createPresetButton,
 		createThumbnailPresetCard,
 	});
+	toolRenderer = createVideoEditorToolRenderer({
+		toolContainer,
+		videoElement,
+		getState: () => ({
+			isVideoReady,
+			activeTab,
+			renderProgress,
+			isRendering,
+			trimStart,
+			trimEnd,
+			duration,
+			playbackRate,
+			activeTransition,
+			currentTime,
+			clipSegments,
+			exportResolution,
+			exportFps,
+			exportFormat,
+			exportBitrate,
+			activeBlendMode,
+			aspectRatio,
+			captionCount: captionSegments.length,
+			historyIndex: projectHistory.historyIndex,
+			historyLength: projectHistory.history.length,
+		}),
+		editorPanels,
+		controls: { createSliderControl, createSelectDropdown, createPresetButton },
+		setTrimStart: (value) => { trimStart = value; },
+		setTrimEnd: (value) => { trimEnd = value; },
+		setPlaybackRate: (value) => { playbackRate = value; },
+		setActiveTransition: (value) => { activeTransition = value; },
+		setActiveBlendMode: (value) => { activeBlendMode = value; },
+		setExportResolution: (value) => { exportResolution = value; },
+		setExportFps: (value) => { exportFps = value; },
+		setExportFormat: (value) => { exportFormat = value; },
+		setExportBitrate: (value) => { exportBitrate = value; },
+		pushState,
+		updateTrimMarkers,
+		updateCaptions,
+		applyVideoFilters,
+		renderTimelineRows,
+		startVideoExport,
+		cancelVideoExport,
+		exportProjectFile,
+		importProjectFile,
+	});
 
 	function setAspectRatio(ratio: VideoEditorState['aspectRatio'], ) {
 		aspectRatio = ratio;
@@ -1320,137 +1159,8 @@ export async function createVideoEditorPage(): Promise < HTMLElement > {
 		});
 		renderToolControls();
 	}
-function renderTimelineTab() {
-	const timelinePanel = createTimelinePanel({
-		state: {
-			trimStart,
-			trimEnd,
-			duration,
-			playbackRate,
-			activeTransition,
-			currentTime,
-			clipSegments,
-			videoElement,
-		},
-		toolContainer,
-		createSliderControl,
-		createSelectDropdown,
-		createPresetButton,
-		setTrimStart: (value) => {
-			trimStart = value;
-		},
-		setTrimEnd: (value) => {
-			trimEnd = value;
-		},
-		setActiveTransition: (value) => {
-			activeTransition = value;
-		},
-		setPlaybackRate: (value) => {
-			playbackRate = value;
-		},
-		renderToolControls,
-		pushState,
-		updateTrimMarkers,
-		updateCaptions,
-		applyVideoFilters,
-		renderTimelineRows,
-	});
-
-	timelinePanel.renderTimelineTab();
-}
-	function renderFiltersTab() {
-		editorPanels.renderFiltersTab();
-	}
-
-	function renderTransformTab() {
-		editorPanels.renderTransformTab();
-	}
-
 	function renderToolControls() {
-		toolContainer.replaceChildren();
-		if (!isVideoReady) return;
-		renderTimelineRows();
-		renderProgressLabel = null;
-		renderProgressFill = null;
-		if (activeTab === 'timeline') {
-			renderTimelineTab();
-		} else if (activeTab === 'filters') {
-			renderFiltersTab();
-		} else if (activeTab === 'transform') {
-			renderTransformTab();
-		} else if (activeTab === 'audio') {
-			editorPanels.renderAudioTab();
-		} else if (activeTab === 'captions') {
-			editorPanels.renderCaptionsTab();
-		} else if (activeTab === 'export') {
-			const exportPanel = createExportPanel({
-				toolContainer,
-				renderProgress,
-				isRendering,
-				trimStart,
-				trimEnd,
-				duration,
-				exportResolution,
-				exportFps,
-				exportFormat,
-				exportBitrate,
-				activeTransition,
-				activeBlendMode,
-				renderProgressLabel,
-				renderProgressFill,
-				renderToolControls,
-				setExportResolution: (value) => {
-					exportResolution = value;
-				},
-				setExportFps: (value) => {
-					exportFps = value;
-				},
-				setExportFormat: (value) => {
-					exportFormat = value;
-				},
-				setExportBitrate: (value) => {
-					exportBitrate = value;
-				},
-				setActiveTransition: (value) => {
-					activeTransition = value;
-				},
-				setActiveBlendMode: (value) => {
-					activeBlendMode = value;
-				},
-				createSelectDropdown,
-				createPresetButton,
-				pushState,
-				startVideoExport,
-				cancelVideoExport,
-				exportProjectFile,
-				importProjectFile,
-				aspectRatio,
-			});
-			renderProgressLabel = exportPanel.progressLabel;
-			renderProgressFill = exportPanel.progressFill;
-		}
-		toolContainer.append(div({
-			className: 'project-summary-wrapper',
-		}, createDetailPanel('Project Summary',
-			[{
-				label: 'Aspect Ratio',
-				value: aspectRatio,
-			}, {
-				label: 'Active Region',
-				value: duration ? `${trimStart.toFixed(1)}s – ${trimEnd.toFixed(1)}s` : '—',
-			}, {
-				label: 'Clip Segments',
-				value: String(clipSegments.length),
-			}, {
-				label: 'Caption Cues',
-				value: String(captionSegments.length),
-			}, {
-				label: 'History Stack',
-				value: `${projectHistory.historyIndex + 1} / ${projectHistory.history.length}`,
-			}, {
-				label: 'Render Status',
-				value: isRendering ? 'Rendering' : 'Ready',
-			}, ], ), ), );
+		toolRenderer?.renderToolControls();
 	}
 	renderToolControls();
 	if (pendingUpload) {
