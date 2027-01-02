@@ -4,14 +4,9 @@ import {
 	div,
 } from '../components/ui/dom';
 import {
-	createTimelineTrackShell,
-	createVideoEditorTabBar,
 	createVideoUploadDropzone,
 } from './video-editor/editor-shell';
-import {
-	createPlaybackControls,
-	createTimelineWidgets,
-} from './video-editor/player';
+import { createPlaybackControls } from './video-editor/player';
 import {
 	DEFAULT_CAPTION_STYLE,
 	DEFAULT_FILTERS,
@@ -36,11 +31,7 @@ import {
 	clampValue,
 	formatTime,
 } from './video-editor/utils';
-import {
-	stepVideoFrame,
-	syncPlaybackButton,
-	togglePlayback,
-} from './video-editor/transport';
+import { createVideoPlaybackController } from './video-editor/playback-controller';
 import {
 	createVideoExportController
 } from './video-editor/export-pipeline';
@@ -50,19 +41,7 @@ import {
 import {
 	createVideoSourceController
 } from './video-editor/source';
-import { createAudioTrackPlayback } from './video-editor/audio-tracks';
-import {
-	createEditorControls
-} from './video-editor/controls';
-import {
-	createVideoEditorPanels
-} from './video-editor/panels';
-import {
-	createVideoEditorLayout
-} from './video-editor/layout';
-import {
-	bindEditorShortcuts
-} from './video-editor/shortcuts';
+import { createVideoEditorWorkspaceRuntime } from './video-editor/workspace-runtime';
 import {
 	bindVideoPreviewInteraction
 } from './video-editor/interaction';
@@ -70,20 +49,13 @@ import {
 	type SerializedEditorStateInput,
 } from './video-editor/editor-state';
 import { createVideoEditorStateController } from './video-editor/state-controller';
+import { createVideoProjectRuntime } from './video-editor/project-runtime';
 import {
-	createProjectHistory
-} from './video-editor/history';
-import {
-	createProjectLifecycleController
-} from './video-editor/project-lifecycle';
-import {
-	resetEditor as resetEditorController,
 	seekVideoTo as seekVideoToController,
 } from './video-editor/media';
-import { createCaptionController } from './video-editor/captions-controller';
 import { createPreviewEffects } from './video-editor/preview-effects';
-import { createTimelineView } from './video-editor/timeline-view';
-import { createVideoEditorToolRenderer } from './video-editor/tool-renderer';
+import { createVideoTimelineRuntime } from './video-editor/timeline-runtime';
+import { createVideoEditorToolRuntime } from './video-editor/tool-runtime';
 export async function createVideoEditorPage(): Promise < HTMLElement > {
 	const pendingUpload = consumePendingMediaUpload('/videos');
 	// ============================================================
@@ -96,7 +68,6 @@ export async function createVideoEditorPage(): Promise < HTMLElement > {
 	let uploadPrompt: HTMLElement | null = null;
 	let setUploadFeedback = (_message: string, _isError = false) => {};
 	let syncAudioTracks = () => {};
-	let isPlaying = false;
 	let currentTime = 0;
 	let duration = 0;
 	let volume = 1;
@@ -150,9 +121,8 @@ export async function createVideoEditorPage(): Promise < HTMLElement > {
 		startY: 0,
 	};
 	let interactionModeEnabled = false;
-	let captionController!: ReturnType<typeof createCaptionController>;
 	let previewEffects!: ReturnType<typeof createPreviewEffects>;
-	let toolRenderer: ReturnType<typeof createVideoEditorToolRenderer> | null = null;
+	let toolRenderer: ReturnType<typeof createVideoEditorToolRuntime>['renderer'] | null = null;
 	// ============================================================
 	// 2. VIDEO ELEMENT AND PREVIEW CONTAINERS
 	// ============================================================
@@ -211,40 +181,22 @@ export async function createVideoEditorPage(): Promise < HTMLElement > {
 	// ============================================================
 	// 4. VIDEO TIMELINE AND PLAYBACK UI
 	// ============================================================
-	let timelineView!: ReturnType<typeof createTimelineView>;
+	let timelineRuntime!: ReturnType<typeof createVideoTimelineRuntime>;
 	const {
 		playheadLine,
-		trimStartMarker,
-		trimEndMarker,
-		trimActiveZone,
 		thumbnailStrip,
-		videoTrackSegment,
 		timelineRuler,
 		timelineTrackArea,
-	} = createTimelineWidgets({
-		onScrubFromClientX: (clientX: number) => {
-			timelineView.beginScrub(clientX);
-		},
-	});
-	timelineView = createTimelineView({
+		timelineView,
+		captionController,
+	} = timelineRuntime = createVideoTimelineRuntime({
 		videoElement,
-		timelineTrackArea,
-		playheadLine,
-		trimStartMarker,
-		trimEndMarker,
-		trimActiveZone,
-		videoTrackSegment,
+		videoContainer: videoContainer as HTMLDivElement,
+		captionOverlay,
 		getDuration: () => duration,
 		getTrimStart: () => trimStart,
 		getTrimEnd: () => trimEnd,
 		getAudioTracks: () => audioTracks,
-		getCaptionTracks: () => captionTracks,
-	});
-	const { updateTrimMarkers, renderTimelineRows } = timelineView;
-	captionController = createCaptionController({
-		captionOverlay,
-		videoContainer: videoContainer as HTMLDivElement,
-		videoElement,
 		getCaptionTracks: () => captionTracks,
 		setCaptionTracks: (next) => { captionTracks = next; },
 		getActiveCaptionTrackId: () => activeCaptionTrackId,
@@ -254,8 +206,7 @@ export async function createVideoEditorPage(): Promise < HTMLElement > {
 		getCaptionText: () => captionText,
 		setCaptionText: (next) => { captionText = next; },
 		getCurrentTime: () => currentTime,
-		getDuration: () => duration,
-		getCurrentCaptionStyle: () => ({
+		getCaptionStyle: () => ({
 			size: captionSize,
 			weight: captionWeight,
 			background: captionBg,
@@ -263,7 +214,7 @@ export async function createVideoEditorPage(): Promise < HTMLElement > {
 			x: captionX,
 			y: captionY,
 		}),
-		setCurrentCaptionStyle: (style) => {
+		setCaptionStyle: (style) => {
 			captionSize = style.size;
 			captionWeight = style.weight;
 			captionBg = style.background;
@@ -272,10 +223,11 @@ export async function createVideoEditorPage(): Promise < HTMLElement > {
 			captionY = style.y;
 		},
 		getZoomLevel: () => viewportZoom.zoomLevel,
-		renderTimelineRows,
 		pushState,
 		renderToolControls,
+		onScrubFromClientX: (clientX) => timelineRuntime.timelineView.beginScrub(clientX),
 	});
+	const { updateTrimMarkers, renderTimelineRows } = timelineView;
 	const {
 		ensureCaptionTrack,
 		syncCurrentCaptionTrack,
@@ -289,41 +241,17 @@ export async function createVideoEditorPage(): Promise < HTMLElement > {
 	// ============================================================
 	// 5. PROJECT STATE, HISTORY AND SERIALIZATION
 	// ============================================================
-	let projectDb: IDBDatabase | null = null;
-	const projectHistory = createProjectHistory({
-		createSnapshot: serializeEditorState,
-		restoreSnapshot: (state: Partial < VideoEditorState > ) => {
-			restoreState(state);
-		},
-		onSnapshot: () => {
-			void projectLifecycleController.persistProjectState();
-		},
-	});
-	let cachedVideoFile: File | null = null;
-	let cachedVideoDataUrl: string | null = null;
-	const projectLifecycleController = createProjectLifecycleController({
-		getProjectDb: () => projectDb,
-		setProjectDb: (next) => {
-			projectDb = next;
-		},
-		getCachedVideoFile: () => cachedVideoFile,
-		setCachedVideoFile: (next) => {
-			cachedVideoFile = next;
-		},
-		getCachedVideoDataUrl: () => cachedVideoDataUrl,
-		setCachedVideoDataUrl: (next) => {
-			cachedVideoDataUrl = next;
-		},
+	const {
+		projectHistory,
+		projectLifecycleController,
+		setCachedVideoFile,
+		setCachedVideoDataUrl,
+	} = createVideoProjectRuntime({
 		getVideoFile: () => videoFile,
-		getSerializer: () => serializeEditorState(),
+		serializeState: serializeEditorState,
 		restoreState,
-		setVideoFile: (file, restoredState) => {
-			setVideoFile(file, restoredState);
-		},
-		getProjectHistory: () => projectHistory,
-		setActiveTab: (tab) => {
-			activeTab = tab;
-		},
+		setVideoFile: (file, restoredState) => setVideoFile(file, restoredState),
+		setActiveTab: (tab) => { activeTab = tab; },
 		switchTab,
 		updatePlaybackRateFromCurve,
 		getVideoElementSrc: () => videoElement.src,
@@ -444,25 +372,20 @@ export async function createVideoEditorPage(): Promise < HTMLElement > {
 		videoElement.defaultPlaybackRate = playbackRate;
 	}
 
-	function syncPlaybackUI() {
-		const isActive = !!videoElement.src && !videoElement.paused && !videoElement.ended;
-		isPlaying = isActive;
-		syncPlaybackButton(playPauseBtn, videoElement, isPlaying);
-	}
-
-	function togglePlay() {
-		togglePlayback(videoElement, syncPlaybackUI, trimStart, trimEnd);
-	}
-
-	function stepFrames(delta: number) {
-		stepVideoFrame(videoElement, duration, delta);
-		syncPlaybackUI();
-	}
-
-	function seekToPercent(value: number) {
-		if (!duration) return;
-		videoElement.currentTime = (value / 100) * duration;
-	}
+	let playbackButton!: HTMLButtonElement;
+	const playbackController = createVideoPlaybackController({
+		videoElement,
+		getPlayPauseButton: () => playbackButton,
+		getDuration: () => duration,
+		getTrimStart: () => trimStart,
+		getTrimEnd: () => trimEnd,
+	});
+	const {
+		syncPlaybackUI,
+		togglePlay,
+		stepFrames,
+		seekToPercent,
+	} = playbackController;
 	const {
 		timeDisplay,
 		playPauseBtn,
@@ -480,6 +403,7 @@ export async function createVideoEditorPage(): Promise < HTMLElement > {
 		},
 		getVolume: () => volume,
 	});
+	playbackButton = playPauseBtn;
 	const generateThumbnailStrip = createThumbnailStripGenerator({
 		thumbnailStrip,
 		getVideoUrl: () => videoUrl,
@@ -602,12 +526,8 @@ export async function createVideoEditorPage(): Promise < HTMLElement > {
 		getHistoryLength: () => projectHistory.history.length,
 		pushState,
 		restoreState,
-		setCachedVideoFile: (next) => {
-			cachedVideoFile = next;
-		},
-		setCachedVideoDataUrl: (next) => {
-			cachedVideoDataUrl = next;
-		},
+		setCachedVideoFile,
+		setCachedVideoDataUrl,
 	});
 	const flushVideoSession = () => {
 		void projectLifecycleController.clearProjectState();
@@ -706,108 +626,7 @@ export async function createVideoEditorPage(): Promise < HTMLElement > {
 	}
 
 	function resetEditor() {
-		resetEditorController({
-			videoElement,
-			duration,
-			setTrimStart: (next) => {
-				trimStart = next;
-			},
-			setTrimEnd: (next) => {
-				trimEnd = next;
-			},
-			setPlaybackRate: (next) => {
-				playbackRate = next;
-			},
-			setVolume: (next) => {
-				volume = next;
-			},
-			setAspectRatio,
-			setRotation: (next) => {
-				rotation = next;
-			},
-			setFlipH: (next) => {
-				flipH = next;
-			},
-			setFlipV: (next) => {
-				flipV = next;
-			},
-			setPreviewQuality: (next) => {
-				previewQuality = next;
-			},
-			setCaptionText: (next) => {
-				captionText = next;
-			},
-			setCaptionSegments: (next) => {
-				captionSegments = next;
-			},
-			setAudioTracks: (next) => {
-				audioTracks = next;
-			},
-			setCaptionTracks: (next) => {
-				captionTracks = next;
-			},
-			setActiveCaptionTrackId: (next) => {
-				activeCaptionTrackId = next;
-			},
-			setCaptionSize: (next) => {
-				captionSize = next;
-			},
-			setCaptionWeight: (next) => {
-				captionWeight = next;
-			},
-			setCaptionBg: (next) => {
-				captionBg = next;
-			},
-			setCaptionShadow: (next) => {
-				captionShadow = next;
-			},
-			setCaptionX: (next) => {
-				captionX = next;
-			},
-			setCaptionY: (next) => {
-				captionY = next;
-			},
-			setActiveTransition: (next) => {
-				activeTransition = next;
-			},
-			setActiveBlendMode: (next) => {
-				activeBlendMode = next;
-			},
-			setMasks: (next) => {
-				masks = next;
-			},
-			setPendingMask: (next) => {
-				pendingMask = next;
-			},
-			setPlaybackCurve: (next) => {
-				playbackCurve = next;
-			},
-			setCubeLut: (next) => {
-				cubeLut = next;
-			},
-			setFilters: (next) => {
-				Object.assign(filters, next);
-			},
-			setClipSegments: (next) => {
-				clipSegments = next;
-			},
-			setViewportZoom: (next) => {
-				viewportZoom.zoomLevel = next.zoomLevel;
-				viewportZoom.panX = next.panX;
-				viewportZoom.panY = next.panY;
-				viewportZoom.isDragging = next.isDragging;
-				viewportZoom.startX = next.startX;
-				viewportZoom.startY = next.startY;
-			},
-			pushState,
-			renderToolControls,
-			updateTransforms,
-			updateCaptions,
-			updateTrimMarkers,
-			applyMaskOverlay,
-			applyVideoFilters,
-			volumeSlider,
-		});
+		toolRuntime.resetEditor();
 	}
 	const videoUploadDropzone = createVideoUploadDropzone({
 		videoContainer,
@@ -823,53 +642,21 @@ export async function createVideoEditorPage(): Promise < HTMLElement > {
 	const toolContainer = div({
 		className: 'tool-container',
 	});
-	const tabs: {
-		id: VideoTab;label: string
-	} [] = [{
-		id: 'timeline',
-		label: 'TRIM'
-	}, {
-		id: 'filters',
-		label: 'FILTERS'
-	}, {
-		id: 'transform',
-		label: 'CANVAS'
-	}, {
-		id: 'audio',
-		label: 'AUDIO'
-	}, {
-		id: 'captions',
-		label: 'TEXT'
-	}, {
-		id: 'export',
-		label: 'EXPORT'
-	}, ];
-	const sidePanelNav = createVideoEditorTabBar({
-		tabs,
-		activeTab,
-		onTabChange: (tabId) => switchTab(tabId),
-	});
-	const timelineContainer = createTimelineTrackShell({
-		timelineRuler,
-		timelineTrackArea,
-	});
-	const {
-		root,
-		setVideoReady,
-	} = createVideoEditorLayout({
+	const workspaceRuntime = createVideoEditorWorkspaceRuntime({
 		fileInput,
 		interactionToggleButton,
 		toolContainer,
 		videoContainer,
 		playerHud,
-		timelineContainer,
-		sidePanelNav,
-		onUndo: undo,
-		onRedo: redo,
-		onFlushVideo: flushVideoSession,
-		onRenderVideo: () => switchTab('export'),
-		zoomIn: () => zoomViewport(1.15),
-		zoomOut: () => zoomViewport(1 / 1.15),
+		timelineRuler,
+		timelineTrackArea,
+		activeTab,
+		onTabChange: (tabId) => switchTab(tabId),
+		undo,
+		redo,
+		flushVideo: flushVideoSession,
+		renderVideo: () => switchTab('export'),
+		zoomViewport,
 		resetZoom: () => {
 			viewportZoom.zoomLevel = 1;
 			viewportZoom.panX = 0;
@@ -878,242 +665,87 @@ export async function createVideoEditorPage(): Promise < HTMLElement > {
 		},
 		resetEditor,
 		saveChanges,
-	});
-	setEditorReady = setVideoReady;
-	bindEditorShortcuts({
-		undo,
-		redo,
 		togglePlay,
-		zoomViewport,
 		updateTransforms,
 		pushState,
-		duration: () => duration,
-		interactionModeEnabled: () => interactionModeEnabled,
-		videoElement,
-		setRotation: (next) => {
-			rotation = next;
-		},
-		rotationValue: () => rotation,
-		flipHValue: () => flipH,
-		setFlipH: (next) => {
-			flipH = next;
-		},
-	});
-	const {
-		createSliderControl,
-		createSelectDropdown,
-		createPresetButton,
-		createThumbnailPresetCard,
-	} = createEditorControls({
-		pushState,
-		renderToolControls,
-		applyVideoFilters,
-		filters,
-	});
-	const audioTrackPlayback = createAudioTrackPlayback({
-		video: videoElement,
-		getTracks: () => audioTracks,
-		getMasterVolume: () => volume,
-	});
-	syncAudioTracks = audioTrackPlayback.sync;
-	const editorPanels = createVideoEditorPanels({
-		toolContainer,
-		filters,
-		volume,
-		getVolume: () => volume,
-		setVolume: (next) => {
-			volume = next;
-			videoElement.volume = volume;
-			if (volumeSlider) {
-				volumeSlider.value = String(volume);
-			}
-		},
-		audioTracks,
-		getAudioTracks: () => audioTracks,
-		syncAudioTracks: () => audioTrackPlayback.sync(),
-		setAudioTracks: (next) => {
-			audioTracks = next;
-			syncAudioTracks();
-		},
-		captionTracks,
-		getCaptionTracks: () => captionTracks,
-		setCaptionTracks: (next) => {
-			captionTracks = next;
-		},
-		captionSegments,
-		getCaptionSegments: () => captionSegments,
-		setCaptionSegments: (next) => {
-			captionSegments = next;
-		},
-		captionText,
-		getCaptionText: () => captionText,
-		setCaptionText: (next) => {
-			captionText = next;
-		},
-		activeCaptionTrackId,
-		getActiveCaptionTrackId: () => activeCaptionTrackId,
-		setActiveCaptionTrackId: (next) => {
-			activeCaptionTrackId = next;
-		},
-		captionSize,
-		getCaptionSize: () => captionSize,
-		setCaptionSize: (next) => {
-			captionSize = next;
-		},
-		captionWeight,
-		getCaptionWeight: () => captionWeight,
-		setCaptionWeight: (next) => {
-			captionWeight = next;
-		},
-		captionBg,
-		getCaptionBg: () => captionBg,
-		setCaptionBg: (next) => {
-			captionBg = next;
-		},
-		captionShadow,
-		getCaptionShadow: () => captionShadow,
-		setCaptionShadow: (next) => {
-			captionShadow = next;
-		},
-		setCaptionX: (next) => {
-			captionX = next;
-		},
-		setCaptionY: (next) => {
-			captionY = next;
-		},
-		currentTime,
-		getCurrentTime: () => currentTime,
-		duration,
 		getDuration: () => duration,
-		rotation,
+		getInteractionMode: () => interactionModeEnabled,
+		videoElement,
+		setRotation: (value) => { rotation = value; },
 		getRotation: () => rotation,
-		setRotation: (next) => {
-			rotation = next;
-		},
-		flipH,
 		getFlipH: () => flipH,
-		setFlipH: (next) => {
-			flipH = next;
-		},
-		flipV,
-		getFlipV: () => flipV,
-		setFlipV: (next) => {
-			flipV = next;
-		},
-		setPreviewQuality: (next) => {
-			previewQuality = next;
-			videoElement.dataset.previewQuality = next;
-			applyVideoFilters();
-		},
-		activeMaskTool,
-		getActiveMaskTool: () => activeMaskTool,
-		setActiveMaskTool: (next) => {
-			activeMaskTool = next;
-		},
-		masks,
-		getMasks: () => masks,
-		setMasks: (next) => {
-			masks = next;
-		},
-		setPendingMask: (next) => {
-			pendingMask = next;
-		},
-		cubeLut,
-		getCubeLut: () => cubeLut,
-		setCubeLut: (next) => {
-			cubeLut = next;
-		},
-		applyCubeLut,
-		setAspectRatio,
-		updateTransforms,
-		getCurrentCaptionStyle,
-		ensureCaptionTrack,
-		syncCurrentCaptionTrack,
-		applyActiveCaptionEdits,
-		importSubtitleFile,
-		exportSubtitleFile,
-		pushState,
-		renderToolControls,
-		applyVideoFilters,
-		applyMaskOverlay,
-		updateCaptions,
+		setFlipH: (value) => { flipH = value; },
+	});
+	const { root, setVideoReady, sidePanelNav, tabs } = workspaceRuntime;
+	setEditorReady = setVideoReady;
+	const toolRuntime = createVideoEditorToolRuntime({
+		toolContainer,
 		videoElement,
 		volumeSlider,
-		activeTransition,
-		setActiveTransition: (next) => {
-			activeTransition = next;
-		},
-		activeBlendMode,
-		setActiveBlendMode: (next) => {
-			activeBlendMode = next;
-		},
-		exportResolution,
-		exportFps,
-		exportFormat,
-		exportBitrate,
-		setExportResolution: (next) => {
-			exportResolution = next;
-		},
-		setExportFps: (next) => {
-			exportFps = next;
-		},
-		setExportFormat: (next) => {
-			exportFormat = next;
-		},
-		setExportBitrate: (next) => {
-			exportBitrate = next;
-		},
-		createSliderControl,
-		createSelectDropdown,
-		createPresetButton,
-		createThumbnailPresetCard,
-	});
-	toolRenderer = createVideoEditorToolRenderer({
-		toolContainer,
-		videoElement,
-		getState: () => ({
-			isVideoReady,
-			activeTab,
-			renderProgress,
-			isRendering,
-			trimStart,
-			trimEnd,
-			duration,
-			playbackRate,
-			activeTransition,
-			currentTime,
-			clipSegments,
-			exportResolution,
-			exportFps,
-			exportFormat,
-			exportBitrate,
-			activeBlendMode,
-			aspectRatio,
-			captionCount: captionSegments.length,
-			historyIndex: projectHistory.historyIndex,
-			historyLength: projectHistory.history.length,
-		}),
-		editorPanels,
-		controls: { createSliderControl, createSelectDropdown, createPresetButton },
+		getActiveTab: () => activeTab,
+		getIsVideoReady: () => isVideoReady,
+		getRenderProgress: () => renderProgress,
+		getIsRendering: () => isRendering,
+		getTrimStart: () => trimStart,
+		getTrimEnd: () => trimEnd,
+		getPlaybackRate: () => playbackRate,
+		getDuration: () => duration,
+		getProjectHistory: () => projectHistory,
+		getClipSegments: () => clipSegments,
+		getAspectRatio: () => aspectRatio,
+		setPlaybackCurve: (value) => { playbackCurve = value; },
+		setClipSegments: (value) => { clipSegments = value; },
 		setTrimStart: (value) => { trimStart = value; },
 		setTrimEnd: (value) => { trimEnd = value; },
 		setPlaybackRate: (value) => { playbackRate = value; },
-		setActiveTransition: (value) => { activeTransition = value; },
-		setActiveBlendMode: (value) => { activeBlendMode = value; },
-		setExportResolution: (value) => { exportResolution = value; },
-		setExportFps: (value) => { exportFps = value; },
-		setExportFormat: (value) => { exportFormat = value; },
-		setExportBitrate: (value) => { exportBitrate = value; },
-		pushState,
 		updateTrimMarkers,
-		updateCaptions,
-		applyVideoFilters,
 		renderTimelineRows,
+		state: {
+			filters,
+			get volume() { return volume; }, setVolume: (value) => { volume = value; },
+			get audioTracks() { return audioTracks; }, setAudioTracks: (value) => { audioTracks = value; },
+			get captionTracks() { return captionTracks; }, setCaptionTracks: (value) => { captionTracks = value; },
+			get captionSegments() { return captionSegments; }, setCaptionSegments: (value) => { captionSegments = value; },
+			get captionText() { return captionText; }, setCaptionText: (value) => { captionText = value; },
+			get activeCaptionTrackId() { return activeCaptionTrackId; }, setActiveCaptionTrackId: (value) => { activeCaptionTrackId = value; },
+			get captionSize() { return captionSize; }, setCaptionSize: (value) => { captionSize = value; },
+			get captionWeight() { return captionWeight; }, setCaptionWeight: (value) => { captionWeight = value; },
+			get captionBg() { return captionBg; }, setCaptionBg: (value) => { captionBg = value; },
+			get captionShadow() { return captionShadow; }, setCaptionShadow: (value) => { captionShadow = value; },
+			get captionX() { return captionX; }, get captionY() { return captionY; },
+			setCaptionX: (value) => { captionX = value; }, setCaptionY: (value) => { captionY = value; },
+			get currentTime() { return currentTime; }, get duration() { return duration; },
+			setTrimStart: (value) => { trimStart = value; }, setTrimEnd: (value) => { trimEnd = value; },
+			setPlaybackRate: (value) => { playbackRate = value; },
+			setViewportZoom: (value) => Object.assign(viewportZoom, value),
+			get rotation() { return rotation; }, setRotation: (value) => { rotation = value; },
+			get flipH() { return flipH; }, setFlipH: (value) => { flipH = value; },
+			get flipV() { return flipV; }, setFlipV: (value) => { flipV = value; },
+			get previewQuality() { return previewQuality; },
+			setPreviewQuality: (value) => { previewQuality = value; videoElement.dataset.previewQuality = value; applyVideoFilters(); },
+			get activeMaskTool() { return activeMaskTool; }, setActiveMaskTool: (value) => { activeMaskTool = value; },
+			get masks() { return masks; }, setMasks: (value) => { masks = value; }, setPendingMask: (value) => { pendingMask = value; },
+			get cubeLut() { return cubeLut; }, setCubeLut: (value) => { cubeLut = value; },
+			get activeTransition() { return activeTransition; }, setActiveTransition: (value) => { activeTransition = value; },
+			get activeBlendMode() { return activeBlendMode; }, setActiveBlendMode: (value) => { activeBlendMode = value; },
+			get exportResolution() { return exportResolution; }, setExportResolution: (value) => { exportResolution = value; },
+			get exportFps() { return exportFps; }, setExportFps: (value) => { exportFps = value; },
+			get exportFormat() { return exportFormat; }, setExportFormat: (value) => { exportFormat = value; },
+			get exportBitrate() { return exportBitrate; }, setExportBitrate: (value) => { exportBitrate = value; },
+		},
+		actions: {
+			applyCubeLut, setAspectRatio, updateTransforms, getCurrentCaptionStyle,
+			ensureCaptionTrack, syncCurrentCaptionTrack, applyActiveCaptionEdits,
+			importSubtitleFile, exportSubtitleFile, pushState, renderToolControls,
+			applyVideoFilters, applyMaskOverlay, updateCaptions,
+		},
 		startVideoExport,
 		cancelVideoExport,
 		exportProjectFile,
 		importProjectFile,
 	});
+	syncAudioTracks = toolRuntime.syncAudioTracks;
+	toolRenderer = toolRuntime.renderer;
 
 	function setAspectRatio(ratio: VideoEditorState['aspectRatio'], ) {
 		aspectRatio = ratio;
