@@ -62,6 +62,7 @@ export function drawPreview(
   canvasContext: CanvasRenderingContext2D,
   overlayCanvas: HTMLCanvasElement,
   canvasFrame: HTMLDivElement,
+  viewport?: HTMLElement,
 ): void {
   if (canvas.width !== bitmap.width || canvas.height !== bitmap.height) {
     canvas.width = bitmap.width;
@@ -72,5 +73,5 @@ export function drawPreview(
 
   canvasContext.clearRect(0, 0, canvas.width, canvas.height);
   canvasContext.drawImage(bitmap, 0, 0);
-  applyCanvasTransform(doc, canvas, overlayCanvas, canvasFrame);
+  applyCanvasTransform(doc, canvas, overlayCanvas, canvasFrame, viewport);
 }
