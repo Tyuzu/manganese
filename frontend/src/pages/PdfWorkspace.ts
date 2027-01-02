@@ -2,6 +2,7 @@ import '../../css/pdf.css';
 import {
   div,
   input,
+  label,
   p,
   span,
 } from '../components/ui/dom';
@@ -36,7 +37,7 @@ import {
 import { createPdfWorkspaceSession } from './pdf/workspace-session';
 import { createPdfEditorLayout } from './pdf/editor-layout';
 import { consumePendingMediaUpload } from './upload-handoff';
-import type { SavedPdfWorkspace } from './pdf/storage';
+import { shouldRememberPdfWorkspace, type SavedPdfWorkspace } from './pdf/storage';
 
 export async function createPdfScannerPage(): Promise<HTMLElement> {
   let activeTab: ScanTab = 'pages';
@@ -208,6 +209,16 @@ export async function createPdfScannerPage(): Promise<HTMLElement> {
   const toolContainer = div({
     className: 'pdf-tool-container',
   });
+  const rememberWorkspaceCheckbox = input({
+    type: 'checkbox',
+    checked: shouldRememberPdfWorkspace(),
+    'aria-label': 'Remember this file on this device',
+  }) as HTMLInputElement;
+  const rememberWorkspaceControl = label(
+    { className: 'pdf-remember-workspace' },
+    rememberWorkspaceCheckbox,
+    span({}, 'Remember this file on this device'),
+  );
 
   const sidePanel = div(
     { className: 'pdf-inspector' },
@@ -239,6 +250,7 @@ export async function createPdfScannerPage(): Promise<HTMLElement> {
 
   function applyVisualTransforms() {
     previewController.applyVisualTransforms();
+    workspaceSession?.scheduleAutoSave();
   }
 
   const pageOperations = createPdfPageOperations({
@@ -334,9 +346,15 @@ export async function createPdfScannerPage(): Promise<HTMLElement> {
     previewContainer,
     resetEditor,
     saveWorkspace: saveWorkspaceLocally,
+    rememberControl: rememberWorkspaceControl,
     onFileDropped: (file) => { void loadDocumentFile(file); },
   });
   const { root } = editorLayout;
+  editorLayout.setSaveEnabled(rememberWorkspaceCheckbox.checked);
+  rememberWorkspaceCheckbox.addEventListener('change', () => {
+    editorLayout.setSaveEnabled(rememberWorkspaceCheckbox.checked);
+    void workspaceSession.setRemembering(rememberWorkspaceCheckbox.checked);
+  });
   root.append(fileInput);
 
   // --------------------------------------------------
@@ -445,12 +463,12 @@ export async function createPdfScannerPage(): Promise<HTMLElement> {
     runOCR,
     mergeDocuments,
     triggerExport,
-    getActivePage,
     showToast,
   });
 
   function renderToolControls() {
     inspector.renderToolControls();
+    workspaceSession?.scheduleAutoSave();
   }
 
   // --------------------------------------------------
@@ -505,6 +523,7 @@ export async function createPdfScannerPage(): Promise<HTMLElement> {
 
   function resetEditor() {
     adjustmentActions.resetEditor();
+    workspaceSession?.scheduleAutoSave();
   }
 
   let workspaceSession: ReturnType<typeof createPdfWorkspaceSession>;
@@ -565,6 +584,11 @@ export async function createPdfScannerPage(): Promise<HTMLElement> {
     },
     showToast,
   });
+
+  const scheduleWorkspaceAutoSave = () => workspaceSession.scheduleAutoSave();
+  toolContainer.addEventListener('input', scheduleWorkspaceAutoSave);
+  toolContainer.addEventListener('change', scheduleWorkspaceAutoSave);
+  toolContainer.addEventListener('click', scheduleWorkspaceAutoSave);
 
   // --------------------------------------------------
   // Cleanup

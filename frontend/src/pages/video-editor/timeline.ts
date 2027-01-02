@@ -245,10 +245,6 @@ export function createTimelinePanel(deps: TimelineRendererDeps) {
           ),
         ),
       ),
-      p(
-        { className: 'timeline-footer-note' },
-        'Clip splitting currently stores timeline segment metadata. True multi-clip concatenation and ripple rendering require a multi-source export pipeline.',
-      ),
     );
   }
 

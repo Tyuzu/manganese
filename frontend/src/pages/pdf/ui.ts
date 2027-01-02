@@ -1,4 +1,4 @@
-import { button, div, p, span, strong } from '../../components/ui/dom';
+import { button, div, span } from '../../components/ui/dom';
 import type { MergeQueueItem, ScannerPageItem } from './types';
 import { createIcon } from './utils';
 
@@ -135,39 +135,4 @@ export function createMergeQueueEntry({
   return row;
 }
 
-export function createSummaryPanel({
-  uploadedFileName,
-  pages,
-  rotation,
-  ocrEnabled,
-}: {
-  uploadedFileName: string | null;
-  pages: ScannerPageItem[];
-  rotation: number;
-  ocrEnabled: boolean;
-}) {
-  return div(
-    { className: 'pdf-summary' },
-    p({ className: 'pdf-summary-title' }, 'Document summary'),
-    div(
-      { className: 'pdf-summary-row' },
-      span({}, 'File'),
-      strong({}, uploadedFileName || 'No document'),
-    ),
-    div(
-      { className: 'pdf-summary-row' },
-      span({}, 'Pages'),
-      strong({}, `${pages.length}`),
-    ),
-    div(
-      { className: 'pdf-summary-row' },
-      span({}, 'Rotation'),
-      strong({}, `${rotation}°`),
-    ),
-    div(
-      { className: 'pdf-summary-row' },
-      span({}, 'OCR'),
-      strong({}, ocrEnabled ? 'Enabled' : 'Disabled'),
-    ),
-  );
-}
+

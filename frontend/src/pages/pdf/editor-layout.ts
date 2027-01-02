@@ -7,6 +7,7 @@ export interface PdfEditorLayoutDependencies {
   previewContainer: HTMLElement;
   resetEditor: () => void;
   saveWorkspace: () => void;
+  rememberControl: HTMLElement;
   onFileDropped: (file: File) => void;
 }
 
@@ -17,9 +18,11 @@ export function createPdfEditorLayout({
   previewContainer,
   resetEditor,
   saveWorkspace,
+  rememberControl,
   onFileDropped,
 }: PdfEditorLayoutDependencies) {
-  const footer = createEditorFooter(resetEditor, saveWorkspace);
+  const footer = createEditorFooter(resetEditor, saveWorkspace, undefined, undefined, rememberControl);
+  const saveButton = footer.querySelector<HTMLButtonElement>('.editor-save-btn');
   const { root, modal, fullscreenButton } = createEditorShell({
     title: 'PDF Editor',
     nav,
@@ -91,6 +94,9 @@ export function createPdfEditorLayout({
     fullscreenButton,
     updateFullscreenButton,
     toggleEditorFullscreen,
+    setSaveEnabled: (enabled: boolean) => {
+      if (saveButton) saveButton.disabled = !enabled;
+    },
     dispose,
   };
 }

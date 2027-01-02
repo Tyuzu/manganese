@@ -1,10 +1,10 @@
 /* ==========================================================================
-   PDF EDITOR — Fluent Design System Stylesheet (Refined)
-   ========================================================================== */
+    PDF EDITOR — Fluent Design System Stylesheet (Refined)
+    ========================================================================== */
 
 /* ==========================================================================
-   Root Layout & Modal Shell
-   ========================================================================== */
+    Root Layout & Modal Shell
+    ========================================================================== */
 .editor-shell-root,
 .pdf-editor-root {
   inset: 0;
@@ -773,45 +773,8 @@
 }
 
 /* ==========================================================================
-   Document Summary & Export Panels
-   ========================================================================== */
-.pdf-summary {
-  margin-top: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  background-color: var(--color-surface, #ffffff);
-  border: 1px solid var(--color-border, #e0e0e0);
-  border-radius: var(--radius-sm, 4px);
-  padding: 12px 14px;
-}
-
-.pdf-summary-title {
-  margin: 0 0 4px;
-  padding-bottom: 6px;
-  border-bottom: 1px solid var(--color-border-light, #f0f0f0);
-  font-family: var(--font-heading, 'Segoe UI', sans-serif);
-  font-size: 11px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--color-muted, #616161);
-}
-
-.pdf-summary-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  font-size: var(--font-size-xs, 0.75rem);
-  color: var(--color-muted, #616161);
-}
-
-.pdf-summary-row strong {
-  font-family: var(--font-mono, 'Consolas', monospace);
-  color: var(--color-fg, #242424);
-  font-weight: 500;
-}
-
+  Document Summary & Export Panels
+  ========================================================================== */
 .pdf-export-summary {
   display: grid;
   grid-template-columns: auto 1fr;
@@ -850,6 +813,30 @@
   align-items: center;
   gap: var(--space-sm, 8px);
   margin-left: auto;
+}
+
+.editor-footer-left {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.pdf-remember-workspace {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--color-muted, #616161);
+  font-size: var(--font-size-xs, 0.75rem);
+  cursor: pointer;
+}
+
+.pdf-remember-workspace input {
+  accent-color: var(--color-primary, #0078d4);
+}
+
+.pdf-editor-root .editor-save-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 .editor-cancel-btn {
@@ -1291,21 +1278,6 @@
   gap: 8px;
 }
 
-.pdf-editor-root .pdf-summary {
-  gap: 9px;
-  margin-top: auto;
-  padding: 15px;
-  border-color: var(--color-border);
-  border-radius: 12px;
-  background: var(--color-surface);
-}
-
-.pdf-editor-root .pdf-summary-title {
-  margin-bottom: 2px;
-  padding-bottom: 10px;
-  border-color: var(--color-border);
-}
-
 .pdf-editor-root .editor-footer-root {
   min-height: 52px;
   height: auto;
@@ -1532,15 +1504,18 @@
     font-size: 0.72rem;
   }
 
-  .pdf-editor-root .pdf-summary {
-    margin-top: 0;
-  }
-
   .pdf-editor-root .editor-footer-root {
     position: static;
+    align-items: stretch;
+    flex-direction: column;
+    gap: 8px;
     min-height: 60px;
     padding: 9px 14px calc(9px + env(safe-area-inset-bottom));
     box-shadow: none;
+  }
+
+  .pdf-editor-root .editor-footer-left {
+    justify-content: center;
   }
 
   .pdf-editor-root .editor-footer-right {

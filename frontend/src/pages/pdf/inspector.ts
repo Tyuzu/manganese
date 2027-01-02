@@ -13,7 +13,6 @@ import { applyPdfToolPanel } from './panels';
 import {
   createMergeQueueEntry,
   createPageThumbnailItem,
-  createSummaryPanel,
 } from './ui';
 
 export interface PdfInspectorDependencies {
@@ -54,7 +53,6 @@ export interface PdfInspectorDependencies {
   runOCR: () => void;
   mergeDocuments: () => Promise<void>;
   triggerExport: (format: ExportFormat) => void;
-  getActivePage: () => ScannerPageItem | null;
   showToast: (message: string, variant?: 'success') => void;
 }
 
@@ -90,7 +88,6 @@ export function createPdfInspector(dependencies: PdfInspectorDependencies) {
     runOCR,
     mergeDocuments,
     triggerExport,
-    getActivePage,
     showToast,
   } = dependencies;
 
@@ -327,16 +324,6 @@ export function createPdfInspector(dependencies: PdfInspectorDependencies) {
     );
   }
 
-  function renderSummary() {
-    const page = getActivePage();
-    toolContainer.append(createSummaryPanel({
-      uploadedFileName: getUploadedFileName(),
-      pages: getPages(),
-      rotation: (page?.rotation ?? 0) + getDeskewAngle(),
-      ocrEnabled: getOcrEnabled(),
-    }));
-  }
-
   function renderToolControls() {
     applyPdfToolPanel({
       toolContainer,
@@ -347,7 +334,6 @@ export function createPdfInspector(dependencies: PdfInspectorDependencies) {
       renderDeskewControls,
       renderMergeControls,
       renderExportControls,
-      renderSummary,
     });
   }
 

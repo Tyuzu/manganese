@@ -1,5 +1,3 @@
-import { div } from '../../components/ui/dom';
-import { createDetailPanel } from '../shared';
 import type { BlendMode, ClipTransition, VideoEditorState, VideoTab, TimelineClipSegment } from './types';
 import { createTimelinePanel } from './timeline';
 import { createExportPanel } from './export';
@@ -145,14 +143,6 @@ export function createVideoEditorToolRenderer(context: VideoEditorToolRendererCo
       renderProgressFill = exportPanel.progressFill;
     }
 
-    toolContainer.append(div({ className: 'project-summary-wrapper' }, createDetailPanel('Project Summary', [
-      { label: 'Aspect Ratio', value: state.aspectRatio },
-      { label: 'Active Region', value: state.duration ? `${state.trimStart.toFixed(1)}s – ${state.trimEnd.toFixed(1)}s` : '—' },
-      { label: 'Clip Segments', value: String(state.clipSegments.length) },
-      { label: 'Caption Cues', value: String(state.captionCount) },
-      { label: 'History Stack', value: `${state.historyIndex + 1} / ${state.historyLength}` },
-      { label: 'Render Status', value: state.isRendering ? 'Rendering' : 'Ready' },
-    ])));
   }
 
   function updateProgress(progress: number): void {

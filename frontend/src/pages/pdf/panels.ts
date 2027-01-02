@@ -7,7 +7,6 @@ export function applyPdfToolPanel({
   renderDeskewControls,
   renderMergeControls,
   renderExportControls,
-  renderSummary,
 }: {
   toolContainer: HTMLElement;
   activeTab: string;
@@ -17,7 +16,6 @@ export function applyPdfToolPanel({
   renderDeskewControls: () => void;
   renderMergeControls: () => void;
   renderExportControls: () => void;
-  renderSummary: () => void;
 }) {
   toolContainer.replaceChildren();
 
@@ -47,5 +45,4 @@ export function applyPdfToolPanel({
       break;
   }
 
-  renderSummary();
 }
